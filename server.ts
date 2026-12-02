@@ -1,11 +1,16 @@
 import 'dotenv/config';
 import express from 'express';
+import { createClient } from '@supabase/supabase-js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { SCENES_LIBRARY, getSceneById } from './src/data/scenes.ts';
-import { calculateBaselinePoints, getRecommendedNextScene } from './src/logic/fallback.ts';
+import {
+  calculateBaselinePoints,
+  generateSafeFallbackAnalysis,
+  getRecommendedNextScene,
+} from './src/logic/fallback.ts';
 import { buildSixPartPromptParts, formatSixPartPrompt } from './src/logic/promptBuilder.ts';
 import {
   MAX_FEEDBACK_WORDS,
@@ -29,6 +34,18 @@ const GEMINI_MODEL = 'gemini-4-hydrogen';
 const GEMINI_FAST_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
 const PRIMARY_ATTEMPT_TIMEOUT_MS = 12000;
 const AI_TIMEOUT_MS = 25000;
+
+const supabaseUrl = process.env.SUPABASE_URL?.trim();
+const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+const supabase =
+  supabaseUrl && supabaseServiceRoleKey
+    ? createClient(supabaseUrl, supabaseServiceRoleKey, {
+        auth: {
+          persistSession: false,
+          autoRefreshToken: false,
+        },
+      })
+    : null;
 
 interface GeminiRawAnalysis {
   clarityRating?: string;
@@ -86,6 +103,36 @@ function getGeminiClient(): GoogleGenAI | null {
       },
     },
   });
+}
+
+async function saveAttempt(params: {
+  activityId: string;
+  childText: string;
+  clarityRating: string;
+  strengths: string;
+  improvementTip: string;
+  nextActivityId: string;
+  earnedPoints: number;
+  source: 'gemini' | 'fallback';
+}): Promise<void> {
+  if (!supabase) {
+    throw new Error('Supabase server environment variables are not configured.');
+  }
+
+  const { error } = await supabase.from('attempts').insert({
+    activity_id: params.activityId,
+    child_text: params.childText,
+    clarity_rating: params.clarityRating,
+    strengths: params.strengths,
+    improvement_tip: params.improvementTip,
+    next_activity_id: params.nextActivityId,
+    earned_points: params.earnedPoints,
+    source: params.source,
+  });
+
+  if (error) {
+    throw error;
+  }
 }
 
 async function runWithTimeout<T>(
@@ -436,6 +483,21 @@ async function startServer() {
         wordCount: answerCheck.wordCount,
         promptPreview: fullPrompt,
       };
+
+      void saveAttempt({
+        activityId: scene.id,
+        childText: answerText,
+        clarityRating: normalizedAnalysis.clarityRating,
+        strengths: normalizedAnalysis.strengths,
+        improvementTip: normalizedAnalysis.improvementTip,
+        nextActivityId: normalizedAnalysis.nextActivityId,
+        earnedPoints: normalizedAnalysis.earnedPoints,
+        source: 'gemini',
+      }).catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        console.warn('[huka-api] Failed to save attempt:', message);
+      });
+
       res.json(okRes);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'UNKNOWN_ERROR';
@@ -466,6 +528,58 @@ async function startServer() {
         userMessage = `النموذج المطلوب (${GEMINI_MODEL}) غير متاح حالياً (404).`;
       } else if (rawStatus === 429 || message.includes('RESOURCE_EXHAUSTED')) {
         userMessage = 'تم تجاوز حد الاستخدام المؤقت لخدمة الذكاء الاصطناعي (429).';
+      }
+
+      const isConfigurationError =
+        rawStatus === 400 ||
+        rawStatus === 403 ||
+        message.includes('PERMISSION_DENIED') ||
+        message.includes('API_KEY_INVALID') ||
+        message.includes('API key not valid');
+      const shouldUseFallback =
+        !isConfigurationError &&
+        (isTimeout ||
+          rawStatus === undefined ||
+          rawStatus === 404 ||
+          rawStatus === 408 ||
+          rawStatus === 429 ||
+          (rawStatus !== undefined && rawStatus >= 500 && rawStatus < 600));
+
+      if (shouldUseFallback) {
+        const fallbackAnalysis = generateSafeFallbackAnalysis({
+          childName: normalizedName,
+          scene,
+          answerText,
+          reason: isTimeout
+            ? 'AI_TIMEOUT'
+            : rawStatus !== undefined
+              ? `HTTP_${rawStatus}`
+              : 'AI_UPSTREAM_ERROR',
+        });
+        const fallbackRes: AnalyzeAttemptApiResponse = {
+          ok: true,
+          analysis: fallbackAnalysis,
+          wordCount: answerCheck.wordCount,
+          promptPreview: fullPrompt,
+        };
+
+        void saveAttempt({
+          activityId: scene.id,
+          childText: answerText,
+          clarityRating: fallbackAnalysis.clarityRating,
+          strengths: fallbackAnalysis.strengths,
+          improvementTip: fallbackAnalysis.improvementTip,
+          nextActivityId: fallbackAnalysis.nextActivityId,
+          earnedPoints: fallbackAnalysis.earnedPoints,
+          source: 'fallback',
+        }).catch((saveError: unknown) => {
+          const saveMessage =
+            saveError instanceof Error ? saveError.message : String(saveError);
+          console.warn('[huka-api] Failed to save fallback attempt:', saveMessage);
+        });
+
+        res.json(fallbackRes);
+        return;
       }
 
       const errRes: AnalyzeAttemptApiResponse = {
