@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  button,
+  input,
+  textarea,
+  select {
+    font-family: 'Cairo', sans-serif;
+  }
+
+  html {
+    background-color: #FFFDF9;
+    color: #0F172A;
+    line-height: 1.75;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.font-brand {
+  font-family: 'Marhey', cursive;
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -0.01em;
+}
+
+.font-brand-oi {
+  font-family: 'Oi', serif;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.font-tagline {
+  font-family: 'Playpen Sans Arabic', cursive;
+}
+
+.font-secondary {
+  font-family: 'Marhey', cursive;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "حُكا — منصة السرد الإبداعي للأطفال",
+  "description": "منصة تفاعلية مدعومة بالذكاء الاصطناعي لتنمية مهارات الوصف والتعبير وبناء القصص الإبداعية للأطفال من 8 إلى 12 عاماً.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
