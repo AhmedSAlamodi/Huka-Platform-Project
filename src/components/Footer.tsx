@@ -9,7 +9,7 @@ export function Footer({ onNavigate }: FooterProps) {
 
   return (
     <footer className="mt-12 border-t border-[#E7E2D8]/80 bg-[#FAF8F4]/72 backdrop-blur-sm">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-7 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-right">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-24 md:py-7 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-right">
         <div className="space-y-1">
           <div className="font-secondary text-sm sm:text-base font-bold text-[#182230]">
             منصة حُكا

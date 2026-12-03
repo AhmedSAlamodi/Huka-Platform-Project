@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
@@ -79,6 +79,7 @@ interface UnitPathTrackProps {
   pointsByScene: Map<string, number>;
   activePopoverNodeId: string | null;
   lockedFeedback: LockedFeedbackState | null;
+  registerNodeRef: (sceneId: string, el: HTMLDivElement | null) => void;
   onNodeClick: (node: AdventureLessonNode) => void;
   onStartLesson: (scene: SceneActivity) => void;
   onClosePopover: () => void;
@@ -91,6 +92,7 @@ function UnitPathTrack({
   pointsByScene,
   activePopoverNodeId,
   lockedFeedback,
+  registerNodeRef,
   onNodeClick,
   onStartLesson,
   onClosePopover,
@@ -202,8 +204,20 @@ function UnitPathTrack({
         const isLocked = node.status === 'locked';
         const isMilestone = node.unitOrder === 5;
         const showLockedTooltip = lockedFeedback?.nodeId === node.scene.id;
-        const showDesktopPopover =
+        const showAnchoredPopover =
           !isLocked && activePopoverNodeId === node.scene.id;
+        const isRightSideNode = coord.x >= 260;
+        const isLeftSideNode = coord.x <= 160;
+        const popoverHorizontalClass = isRightSideNode
+          ? 'right-[-16px] sm:right-[-24px] lg:left-1/2 lg:right-auto lg:-translate-x-1/2'
+          : isLeftSideNode
+            ? 'left-[-16px] sm:left-[-24px] lg:left-1/2 lg:-translate-x-1/2'
+            : 'left-1/2 -translate-x-1/2';
+        const arrowHorizontalClass = isRightSideNode
+          ? 'mr-[48px] sm:mr-[60px] lg:mx-auto'
+          : isLeftSideNode
+            ? 'ml-[48px] sm:ml-[60px] lg:mx-auto'
+            : 'mx-auto';
 
         // Medallion surface & 3D bevel gradients
         let medallionSurface =
@@ -233,9 +247,11 @@ function UnitPathTrack({
         return (
           <div
             key={node.scene.id}
+            ref={(el) => registerNodeRef(node.scene.id, el)}
+            data-huka-node-wrapper="true"
             style={{ left: `${leftPct}%`, top: `${topPct}%` }}
             className={`absolute -translate-x-1/2 -translate-y-1/2 ${
-              showDesktopPopover || showLockedTooltip
+              showAnchoredPopover || showLockedTooltip
                 ? 'z-30'
                 : isCurrent
                   ? 'z-20'
@@ -243,7 +259,7 @@ function UnitPathTrack({
             }`}
           >
             {/* Floating "ابدأ هنا!" Speech Bubble anchored strictly ABOVE the medallion */}
-            {isCurrent && !showDesktopPopover && (
+            {isCurrent && !showAnchoredPopover && (
               <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 animate-huka-float pointer-events-none">
                 <div
                   className={`px-3.5 py-1.5 rounded-2xl bg-white border-2 text-xs font-extrabold shadow-md whitespace-nowrap flex items-center gap-1.5 ${
@@ -395,22 +411,36 @@ function UnitPathTrack({
               </div>
             </button>
 
-            {/* Desktop Duolingo-style Quick-Start Popover anchored to tapped unlocked node */}
-            {showDesktopPopover && (
+            {/* Anchored Quick-Start Popover right next to the tapped node (Mobile + Desktop) */}
+            {showAnchoredPopover && (
               <div
-                className={`hidden lg:block absolute left-1/2 -translate-x-1/2 w-64 z-40 animate-huka-pop ${
+                ref={(el) => {
+                  if (el) {
+                    const prefersReducedMotion =
+                      typeof window !== 'undefined' &&
+                      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                    window.requestAnimationFrame(() => {
+                      el.scrollIntoView({
+                        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+                        block: 'nearest',
+                      });
+                    });
+                  }
+                }}
+                className={`absolute ${popoverHorizontalClass} w-[240px] sm:w-64 z-40 scroll-mt-24 scroll-mb-28 animate-huka-pop ${
                   index === nodes.length - 1 ? 'bottom-full mb-3' : 'top-full mt-3'
                 }`}
                 role="dialog"
                 aria-label={`معاينة درس ${node.scene.title}`}
+                onClick={(e) => e.stopPropagation()}
               >
                 {index !== nodes.length - 1 && (
                   <div
-                    className="w-3.5 h-3.5 bg-white border-t border-l border-[#E7E2D8] rotate-45 mx-auto -mb-2 relative z-10"
+                    className={`w-3.5 h-3.5 bg-white border-t border-l border-[#E7E2D8] rotate-45 -mb-2 relative z-10 ${arrowHorizontalClass}`}
                     aria-hidden="true"
                   />
                 )}
-                <div className="relative bg-white/98 backdrop-blur-md border border-[#E7E2D8] rounded-2xl p-4 shadow-[0_18px_40px_rgba(24,34,48,0.16)] space-y-3 text-right">
+                <div className="relative bg-white/98 backdrop-blur-md border border-[#E7E2D8] rounded-2xl p-3.5 sm:p-4 shadow-[0_18px_40px_rgba(24,34,48,0.18)] space-y-2.5 text-right">
                   <div className="flex items-start justify-between gap-2">
                     <div className="text-[11px] font-bold text-[#0284C7]">
                       الوحدة {node.scene.unit} · الدرس {node.unitOrder}
@@ -423,7 +453,7 @@ function UnitPathTrack({
                         onClosePopover();
                       }}
                       aria-label="إغلاق المعاينة"
-                      className="text-slate-400 hover:text-[#182230] p-0.5 cursor-pointer"
+                      className="text-slate-400 hover:text-[#182230] p-1 -m-1 cursor-pointer"
                     >
                       <X className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -439,8 +469,11 @@ function UnitPathTrack({
 
                   <button
                     type="button"
-                    onClick={() => onStartLesson(node.scene)}
-                    className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-white text-xs font-extrabold transition-all cursor-pointer ${
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onStartLesson(node.scene);
+                    }}
+                    className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-white text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
                       isCompleted
                         ? 'bg-[#059669] hover:bg-emerald-700 shadow-[0_3px_0_#065F46]'
                         : isMilestone
@@ -449,14 +482,18 @@ function UnitPathTrack({
                     }`}
                   >
                     <span>
-                      {isCompleted ? 'أعد التمرين وطوّره' : 'ابدأ هذا الدرس'}
+                      {isCompleted
+                        ? 'أعد الدرس'
+                        : isMilestone
+                          ? 'ابدأ تحدي الوحدة'
+                          : 'ابدأ الدرس'}
                     </span>
                     <ArrowLeft className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
                 {index === nodes.length - 1 && (
                   <div
-                    className="w-3.5 h-3.5 bg-white border-r border-b border-[#E7E2D8] rotate-45 mx-auto -mt-2 relative z-10"
+                    className={`w-3.5 h-3.5 bg-white border-r border-b border-[#E7E2D8] rotate-45 -mt-2 relative z-10 ${arrowHorizontalClass}`}
                     aria-hidden="true"
                   />
                 )}
@@ -606,20 +643,70 @@ export function AdventureMapView({
   const [selectedNodeId, setSelectedNodeId] = useState<string>(
     mapProgress.currentLessonScene.id,
   );
-  const [desktopPopoverNodeId, setDesktopPopoverNodeId] = useState<string | null>(
+  const [activePopoverNodeId, setActivePopoverNodeId] = useState<string | null>(
     null,
   );
-  const [mobileSheetNode, setMobileSheetNode] =
-    useState<AdventureLessonNode | null>(null);
   const [lockedFeedback, setLockedFeedback] =
     useState<LockedFeedbackState | null>(null);
+
+  const nodeRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  function registerNodeRef(sceneId: string, el: HTMLDivElement | null) {
+    nodeRefs.current[sceneId] = el;
+  }
 
   // Sync companion preview when the active current lesson advances
   useEffect(() => {
     setSelectedNodeId(mapProgress.currentLessonScene.id);
-    setDesktopPopoverNodeId(null);
-    setMobileSheetNode(null);
+    setActivePopoverNodeId(null);
   }, [mapProgress.currentLessonScene.id]);
+
+  // Smoothly scroll directly to the current active lesson whenever opening the Adventure Map
+  useEffect(() => {
+    const activeSceneId = mapProgress.currentLessonScene.id;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    const timer = window.setTimeout(() => {
+      const targetNode = nodeRefs.current[activeSceneId];
+      if (targetNode) {
+        targetNode.scrollIntoView({
+          behavior: prefersReducedMotion ? 'auto' : 'smooth',
+          block: 'center',
+        });
+      }
+    }, 140);
+
+    return () => window.clearTimeout(timer);
+  }, [mapProgress.currentLessonScene.id]);
+
+  // Close anchored node popover when clicking outside or pressing Escape
+  useEffect(() => {
+    if (!activePopoverNodeId) {
+      return;
+    }
+
+    function handleDocClick(e: MouseEvent) {
+      const target = e.target as HTMLElement | null;
+      if (target && !target.closest('[data-huka-node-wrapper="true"]')) {
+        setActivePopoverNodeId(null);
+      }
+    }
+
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') {
+        setActivePopoverNodeId(null);
+      }
+    }
+
+    document.addEventListener('click', handleDocClick);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('click', handleDocClick);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [activePopoverNodeId]);
 
   const pointsByScene = useMemo(() => {
     const map = new Map<string, number>();
@@ -649,7 +736,7 @@ export function AdventureMapView({
 
   function handleNodeClick(node: AdventureLessonNode) {
     if (!node.isUnlocked) {
-      setDesktopPopoverNodeId(null);
+      setActivePopoverNodeId(null);
       const previousNode = mapProgress.nodes[node.globalIndex - 1];
       if (node.scene.unit === 2 && !mapProgress.isUnit2Unlocked) {
         setLockedFeedback({
@@ -668,17 +755,10 @@ export function AdventureMapView({
     setLockedFeedback(null);
     setSelectedNodeId(node.scene.id);
 
-    // Responsive interaction: mobile/tablet opens slide-up lesson preview sheet;
-    // desktop opens inline Duolingo popover (and clicking a second time launches directly).
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      setMobileSheetNode(node);
-      return;
-    }
-
-    if (desktopPopoverNodeId === node.scene.id) {
+    if (activePopoverNodeId === node.scene.id) {
       onSelectScene(node.scene);
     } else {
-      setDesktopPopoverNodeId(node.scene.id);
+      setActivePopoverNodeId(node.scene.id);
     }
   }
 
@@ -812,11 +892,12 @@ export function AdventureMapView({
               unitNumber={1}
               unitLocked={false}
               pointsByScene={pointsByScene}
-              activePopoverNodeId={desktopPopoverNodeId}
+              activePopoverNodeId={activePopoverNodeId}
               lockedFeedback={lockedFeedback}
+              registerNodeRef={registerNodeRef}
               onNodeClick={handleNodeClick}
               onStartLesson={onSelectScene}
-              onClosePopover={() => setDesktopPopoverNodeId(null)}
+              onClosePopover={() => setActivePopoverNodeId(null)}
             />
           </section>
 
@@ -871,11 +952,12 @@ export function AdventureMapView({
               unitNumber={2}
               unitLocked={!mapProgress.isUnit2Unlocked}
               pointsByScene={pointsByScene}
-              activePopoverNodeId={desktopPopoverNodeId}
+              activePopoverNodeId={activePopoverNodeId}
               lockedFeedback={lockedFeedback}
+              registerNodeRef={registerNodeRef}
               onNodeClick={handleNodeClick}
               onStartLesson={onSelectScene}
-              onClosePopover={() => setDesktopPopoverNodeId(null)}
+              onClosePopover={() => setActivePopoverNodeId(null)}
             />
           </section>
         </div>
@@ -961,79 +1043,6 @@ export function AdventureMapView({
           </div>
         </aside>
       </div>
-
-      {/* Mobile Slide-Up Lesson Preview Bottom Sheet (when an unlocked node is tapped on mobile) */}
-      {mobileSheetNode && (
-        <div
-          className="fixed inset-0 z-40 lg:hidden flex items-end justify-center bg-slate-900/40 backdrop-blur-xs"
-          onClick={() => setMobileSheetNode(null)}
-          role="dialog"
-          aria-modal="true"
-          aria-label={`معاينة درس ${mobileSheetNode.scene.title}`}
-        >
-          <div
-            className="w-full max-w-lg bg-white rounded-t-3xl p-5 pb-7 shadow-2xl space-y-4 animate-huka-sheet"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="w-10 h-1.5 bg-slate-300 rounded-full mx-auto" aria-hidden="true" />
-
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-0.5">
-                <div className="text-xs font-extrabold text-[#0284C7]">
-                  الوحدة {mobileSheetNode.scene.unit} · الدرس {mobileSheetNode.unitOrder} من 5
-                  {mobileSheetNode.unitOrder === 5 ? ' · تحدي المرحلة' : ''}
-                </div>
-                <h2 className="font-secondary text-xl font-bold text-[#182230]">
-                  {mobileSheetNode.scene.title}
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setMobileSheetNode(null)}
-                aria-label="إغلاق المعاينة"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 cursor-pointer"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-3.5">
-              <div className="w-24 aspect-[4/3] rounded-xl overflow-hidden bg-[#F3EFE6] border border-[#E7E2D8] shrink-0">
-                <SceneArtwork scene={mobileSheetNode.scene} />
-              </div>
-              <p className="text-xs sm:text-sm text-[#475569] leading-relaxed line-clamp-3">
-                {mobileSheetNode.scene.promptQuestion}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                const sceneToOpen = mobileSheetNode.scene;
-                setMobileSheetNode(null);
-                onSelectScene(sceneToOpen);
-              }}
-              className={`w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-white font-extrabold text-sm transition-all cursor-pointer ${
-                mobileSheetNode.isCompleted
-                  ? 'bg-[#059669] hover:bg-emerald-700 shadow-[0_4px_0_#065F46]'
-                  : mobileSheetNode.unitOrder === 5
-                    ? 'bg-[#7C3AED] hover:bg-violet-700 shadow-[0_4px_0_#4C1D95]'
-                    : 'bg-[#EA580C] hover:bg-[#C2410C] shadow-[0_4px_0_#9A3412]'
-              }`}
-            >
-              <span>
-                {mobileSheetNode.isCompleted
-                  ? 'أعد التمرين وطوّر نتيجتك'
-                  : mobileSheetNode.unitOrder === 5
-                    ? 'ابدأ تحدي المرحلة'
-                    : 'ابدأ التمرين الآن'}
-              </span>
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -10,7 +10,7 @@ import {
   OfflineIndicator,
   PWAEngagementBanner,
 } from './components/PWAEngagementBanner.tsx';
-import { TopBar, type HukaScreen } from './components/TopBar.tsx';
+import { MobileBottomBar, TopBar, type HukaScreen } from './components/TopBar.tsx';
 import { SCENES_LIBRARY } from './data/scenes.ts';
 import { buildProgressSummary, isSceneUnlocked } from './logic/progress.ts';
 import {
@@ -221,6 +221,11 @@ export default function App() {
 
         <Footer onNavigate={handleTopBarNavigate} />
       </div>
+
+      <MobileBottomBar
+        currentScreen={currentScreen}
+        onNavigate={handleTopBarNavigate}
+      />
 
       <OfflineIndicator />
     </div>
