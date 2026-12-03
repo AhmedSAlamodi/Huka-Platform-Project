@@ -39,23 +39,23 @@ interface InstallGuideModalProps {
 function InstallGuideModal({ isIOS, onClose }: InstallGuideModalProps) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#182230]/45 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#26364A]/50 backdrop-blur-xs p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="huka-install-guide-title"
     >
-      <div className="w-full max-w-md rounded-3xl bg-white border border-[#E7E2D8] p-6 shadow-2xl space-y-4">
+      <div className="w-full max-w-md rounded-[2rem_1.35rem_2.25rem_1.5rem] bg-[#FFF9F0] border-2 border-[#26364A] p-6 shadow-[0_14px_0_rgba(38,54,74,0.16)] space-y-4 animate-huka-pop">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <HukaLogo size="sm" />
             <div>
               <h3
                 id="huka-install-guide-title"
-                className="font-secondary text-lg font-bold text-[#182230]"
+                className="font-secondary text-xl font-bold text-[#26364A]"
               >
                 {isIOS ? 'تثبيت «حُكا» على آيفون وآيباد' : 'تثبيت تطبيق «حُكا» على جهازك'}
               </h3>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs sm:text-sm font-medium text-[#26364A]/75 mt-0.5">
                 وصول سريع وآمن لطفلك من الشاشة الرئيسية وتجربة شبيهة بالتطبيق
               </p>
             </div>
@@ -65,46 +65,50 @@ function InstallGuideModal({ isIOS, onClose }: InstallGuideModalProps) {
             type="button"
             onClick={onClose}
             aria-label="إغلاق دليل التثبيت"
-            className="p-1.5 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors cursor-pointer"
+            className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-[#26364A]/20 bg-white text-[#26364A] hover:bg-[#F4C95D]/35 transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
         {isIOS ? (
-          <ol className="space-y-3 text-sm text-[#182230] bg-[#FAF8F4] border border-[#E7E2D8] rounded-2xl p-4">
+          <ol className="space-y-3 text-sm text-[#26364A] bg-white border-2 border-[#26364A]/20 rounded-2xl p-4">
             <li className="flex items-start gap-2.5">
-              <span className="w-6 h-6 rounded-full bg-[#0284C7] text-white text-xs font-bold flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-lg bg-[#5799D0] border border-[#26364A] text-[#FFF9F0] text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
                 1
               </span>
-              <span>
-                اضغط على زر <strong className="inline-flex items-center gap-1 text-[#0284C7]">المشاركة <Share className="w-3.5 h-3.5 inline" aria-hidden="true" /></strong> في شريط متصفح Safari.
+              <span className="leading-relaxed">
+                اضغط على زر{' '}
+                <strong className="inline-flex items-center gap-1 text-[#2B6EA8]">
+                  المشاركة <Share className="w-3.5 h-3.5 inline" aria-hidden="true" />
+                </strong>{' '}
+                في شريط متصفح Safari.
               </span>
             </li>
             <li className="flex items-start gap-2.5">
-              <span className="w-6 h-6 rounded-full bg-[#EA580C] text-white text-xs font-bold flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-lg bg-[#F27C68] border border-[#26364A] text-[#26364A] text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
                 2
               </span>
-              <span>
+              <span className="leading-relaxed">
                 مرّر للأسفل واختر <strong>«إضافة إلى الشاشة الرئيسية» (Add to Home Screen)</strong> ثم اضغط <strong>إضافة</strong>.
               </span>
             </li>
           </ol>
         ) : (
-          <ol className="space-y-3 text-sm text-[#182230] bg-[#FAF8F4] border border-[#E7E2D8] rounded-2xl p-4">
+          <ol className="space-y-3 text-sm text-[#26364A] bg-white border-2 border-[#26364A]/20 rounded-2xl p-4">
             <li className="flex items-start gap-2.5">
-              <span className="w-6 h-6 rounded-full bg-[#0284C7] text-white text-xs font-bold flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-lg bg-[#5799D0] border border-[#26364A] text-[#FFF9F0] text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
                 1
               </span>
-              <span>
+              <span className="leading-relaxed">
                 افتح الصفحة مباشرة في المتصفح (Chrome / Edge) واضغط على أيقونة <strong>التثبيت</strong> في شريط العنوان أو قائمة المتصفح (⋮).
               </span>
             </li>
             <li className="flex items-start gap-2.5">
-              <span className="w-6 h-6 rounded-full bg-[#EA580C] text-white text-xs font-bold flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-lg bg-[#F27C68] border border-[#26364A] text-[#26364A] text-xs font-extrabold flex items-center justify-center shrink-0 mt-0.5">
                 2
               </span>
-              <span>
+              <span className="leading-relaxed">
                 اختر <strong>«تثبيت التطبيق» / Install App</strong> ليظهر شعار «حُكا» مباشرة على سطح المكتب أو الشاشة الرئيسية.
               </span>
             </li>
@@ -114,7 +118,7 @@ function InstallGuideModal({ isIOS, onClose }: InstallGuideModalProps) {
         <button
           type="button"
           onClick={onClose}
-          className="w-full py-2.5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold text-sm transition-colors cursor-pointer"
+          className="w-full min-h-[48px] py-2.5 rounded-2xl bg-[#72C9A6] hover:bg-[#5eb995] text-[#26364A] border-2 border-[#26364A] font-extrabold text-sm shadow-[0_4px_0_#26364A] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-[0_1px_0_#26364A] transition-all cursor-pointer"
         >
           حسناً، فهمت
         </button>
@@ -163,17 +167,17 @@ export function PWAEngagementBanner() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-5">
         <section
           aria-label="تثبيت التطبيق وتفعيل الإشعارات"
-          className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-white/88 backdrop-blur-md border border-[#E7E2D8] shadow-[0_8px_28px_rgba(24,34,48,0.06)] px-4 py-3.5 sm:px-6 sm:py-4"
+          className="relative overflow-hidden rounded-[1.75rem_1.25rem_2rem_1.35rem] bg-white/95 border-2 border-[#26364A] shadow-[0_6px_0_rgba(38,54,74,0.08)] px-4 py-3.5 sm:px-6 sm:py-4"
         >
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
             {/* Brand wordmark + concise invitation */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0 pl-7 md:pl-0">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 min-w-0 pl-10 md:pl-0">
               <HukaLogo size="sm" className="shrink-0" />
               <div className="min-w-0">
-                <h2 className="text-sm sm:text-base font-bold text-[#182230] leading-snug">
+                <h2 className="text-sm sm:text-base font-extrabold text-[#26364A] leading-snug">
                   للوالدين: ثبّت «حُكا» كتطبيق على جهازك
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                <p className="text-xs sm:text-sm font-medium text-[#26364A]/75 leading-relaxed">
                   أضف المنصة إلى الشاشة الرئيسية لسهولة وصول طفلك، وفعّل الإشعارات لمتابعة رحلته الإبداعية.
                 </p>
               </div>
@@ -185,7 +189,7 @@ export function PWAEngagementBanner() {
                 <button
                   type="button"
                   onClick={handleInstallClick}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-2xl bg-[#F4C95D] hover:bg-[#ecc04e] text-[#26364A] border-2 border-[#26364A] text-xs sm:text-sm font-extrabold shadow-[0_3px_0_#26364A] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-[0_1px_0_#26364A] transition-all whitespace-nowrap cursor-pointer"
                 >
                   {isIOS ? (
                     <Smartphone className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -201,7 +205,7 @@ export function PWAEngagementBanner() {
                   type="button"
                   onClick={() => void requestPermission()}
                   disabled={isRequesting}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-60 text-white text-xs sm:text-sm font-bold shadow-xs transition-colors whitespace-nowrap cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-2xl bg-[#F27C68] hover:bg-[#ea6953] disabled:opacity-60 text-[#26364A] border-2 border-[#26364A] text-xs sm:text-sm font-extrabold shadow-[0_3px_0_#26364A] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-[0_1px_0_#26364A] transition-all whitespace-nowrap cursor-pointer"
                 >
                   <BellRing className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>{isRequesting ? 'جارٍ الطلب...' : 'تفعيل الإشعارات'}</span>
@@ -211,9 +215,9 @@ export function PWAEngagementBanner() {
               {notifStatus === 'granted' && (
                 <span
                   role="status"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs sm:text-sm font-bold whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#72C9A6]/22 border border-[#72C9A6] text-[#26364A] text-xs sm:text-sm font-bold whitespace-nowrap"
                 >
-                  <CheckCircle2 className="w-4 h-4 text-[#059669]" aria-hidden="true" />
+                  <CheckCircle2 className="w-4 h-4 text-[#1D7A59]" aria-hidden="true" />
                   <span>الإشعارات مفعّلة</span>
                 </span>
               )}
@@ -221,9 +225,9 @@ export function PWAEngagementBanner() {
               {notifStatus === 'denied' && (
                 <span
                   role="status"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#F4C95D]/30 border border-[#26364A]/25 text-[#26364A] text-xs font-bold"
                 >
-                  <Bell className="w-3.5 h-3.5 text-[#D97706] shrink-0" aria-hidden="true" />
+                  <Bell className="w-3.5 h-3.5 text-[#8A5A00] shrink-0" aria-hidden="true" />
                   <span>الإشعارات محظورة من المتصفح</span>
                 </span>
               )}
@@ -231,7 +235,7 @@ export function PWAEngagementBanner() {
               {notifStatus === 'unsupported' && (
                 <span
                   role="status"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FFF9F0] border border-[#26364A]/20 text-[#26364A]/75 text-xs font-semibold"
                 >
                   <Bell className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>الإشعارات غير متاحة في هذا المتصفح</span>
@@ -242,7 +246,7 @@ export function PWAEngagementBanner() {
                 type="button"
                 onClick={handleDismiss}
                 aria-label="إخفاء بطاقة التثبيت والإشعارات"
-                className="hidden md:inline-flex items-center justify-center p-2 rounded-xl text-slate-500 hover:bg-[#F3EFE6] hover:text-[#182230] transition-colors cursor-pointer"
+                className="hidden md:inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-xl text-[#26364A]/70 hover:bg-[#FFF9F0] hover:text-[#26364A] border border-transparent hover:border-[#26364A]/20 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -253,7 +257,7 @@ export function PWAEngagementBanner() {
             type="button"
             onClick={handleDismiss}
             aria-label="إخفاء بطاقة التثبيت والإشعارات"
-            className="md:hidden absolute top-3 left-3 p-1.5 rounded-lg text-slate-500 hover:bg-[#F3EFE6] hover:text-[#182230] transition-colors cursor-pointer"
+            className="md:hidden absolute top-3 left-3 min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl text-[#26364A]/75 hover:bg-[#FFF9F0] hover:text-[#26364A] transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -293,9 +297,9 @@ export function PWAInstallHeaderButton() {
             setShowIOSGuide(true);
           }
         }}
-        className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#BAE6FD] bg-[#EFF8FF] hover:bg-sky-100 text-[#0369A1] text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        className="hidden sm:inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl border-2 border-[#26364A] bg-[#FFF9F0] hover:bg-[#5799D0]/20 text-[#26364A] text-xs font-extrabold shadow-[0_3px_0_#26364A] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-[0_1px_0_#26364A] transition-all whitespace-nowrap shrink-0 cursor-pointer"
       >
-        <Download className="w-3.5 h-3.5" aria-hidden="true" />
+        <Download className="w-3.5 h-3.5 text-[#2B6EA8]" aria-hidden="true" />
         <span>تثبيت</span>
       </button>
 
@@ -330,7 +334,7 @@ export function OfflineIndicator() {
   return (
     <div
       role="status"
-      className="fixed bottom-20 md:bottom-4 left-4 z-50 flex items-center gap-2 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-lg"
+      className="fixed bottom-20 md:bottom-4 left-4 z-50 flex items-center gap-2 rounded-2xl bg-[#F4C95D] border-2 border-[#26364A] px-3.5 py-2 text-xs font-extrabold text-[#26364A] shadow-[0_4px_0_#26364A]"
     >
       <WifiOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
       <span>وضع عدم الاتصال — يتم استخدام النسخة المحفوظة.</span>

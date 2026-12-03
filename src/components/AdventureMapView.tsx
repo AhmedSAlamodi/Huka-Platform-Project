@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Award,
+  BookOpen,
   Check,
   Compass,
   Crown,
@@ -16,6 +18,7 @@ import {
 } from 'lucide-react';
 import { ADVENTURE_UNITS, SCENES_LIBRARY } from '../data/scenes.ts';
 import {
+  computeAchievements,
   computeAdventureMapProgress,
   type AdventureLessonNode,
 } from '../logic/progress.ts';
@@ -31,19 +34,19 @@ interface AdventureMapViewProps {
 }
 
 /**
- * Snake-like winding coordinates inside a 420 x 880 responsive stage.
- * Kept safely within x=[106..314] so labels and medallions never clip on narrow 360px phones.
+ * Snake-like winding coordinates inside a 420 x 860 stage.
+ * Kept within x=[120..300] so medallions, titles, and popovers stay inside bounds even on 360px screens.
  */
 const PATH_NODE_COORDS: ReadonlyArray<{ x: number; y: number }> = [
-  { x: 210, y: 88 },
-  { x: 306, y: 262 },
-  { x: 214, y: 440 },
-  { x: 114, y: 618 },
-  { x: 210, y: 792 },
+  { x: 210, y: 86 },
+  { x: 298, y: 256 },
+  { x: 212, y: 430 },
+  { x: 122, y: 604 },
+  { x: 210, y: 774 },
 ];
 
 const STAGE_WIDTH = 420;
-const STAGE_HEIGHT = 880;
+const STAGE_HEIGHT = 860;
 
 function buildSnakeCurvePath(
   from: { x: number; y: number },
@@ -97,17 +100,45 @@ function UnitPathTrack({
   onStartLesson,
   onClosePopover,
 }: UnitPathTrackProps) {
-  const activeTrailColor = unitNumber === 1 ? '#0284C7' : '#EA580C';
+  const activeTrailColor = unitNumber === 1 ? '#5799D0' : '#F27C68';
 
   return (
-    <div className="relative w-full max-w-[440px] mx-auto h-[880px] select-none">
-      {/* Winding SVG Snake Trail — aligned center-to-center with medallions */}
+    <div className="relative w-full max-w-[440px] mx-auto h-[800px] sm:h-[860px] select-none">
+      {/* Winding Storybook SVG Trail */}
       <svg
         viewBox={`0 0 ${STAGE_WIDTH} ${STAGE_HEIGHT}`}
         preserveAspectRatio="none"
         className="absolute inset-0 w-full h-full pointer-events-none"
         aria-hidden="true"
       >
+        {/* Subtle Storybook Terrain Accents beside the path curves */}
+        <g opacity={unitLocked ? 0.35 : 0.75}>
+          <path
+            d="M52 162 C68 150, 92 154, 98 172 C78 178, 60 176, 52 162 Z"
+            fill={unitNumber === 1 ? '#72C9A6' : '#F4C95D'}
+            fillOpacity="0.28"
+          />
+          <circle
+            cx="352"
+            cy="352"
+            r="14"
+            fill={unitNumber === 1 ? '#F4C95D' : '#5799D0'}
+            fillOpacity="0.18"
+          />
+          <path
+            d="M336 520 Q356 498 372 522 Q352 536 336 520 Z"
+            fill="#72C9A6"
+            fillOpacity="0.26"
+          />
+          <circle
+            cx="68"
+            cy="702"
+            r="11"
+            fill="#F27C68"
+            fillOpacity="0.18"
+          />
+        </g>
+
         {nodes.slice(0, -1).map((node, index) => {
           const from = PATH_NODE_COORDS[index];
           const to = PATH_NODE_COORDS[index + 1];
@@ -121,18 +152,27 @@ function UnitPathTrack({
 
           return (
             <g key={`${node.scene.id}-to-${nextNode.scene.id}`}>
-              {/* Soft outer halo cushion over the live background */}
+              {/* Warm cream cushion over ambient background */}
               <path
                 d={d}
                 fill="none"
-                stroke={
-                  isLockedEdge
-                    ? 'rgba(226, 232, 240, 0.55)'
-                    : 'rgba(255, 255, 255, 0.85)'
-                }
-                strokeWidth="22"
+                stroke="#FFF9F0"
+                strokeOpacity={isLockedEdge ? '0.78' : '0.96'}
+                strokeWidth="24"
                 strokeLinecap="round"
               />
+
+              {/* Subtle storybook navy ink contour on unlocked roads */}
+              {!isLockedEdge && (
+                <path
+                  d={d}
+                  fill="none"
+                  stroke="#26364A"
+                  strokeOpacity="0.18"
+                  strokeWidth="16"
+                  strokeLinecap="round"
+                />
+              )}
 
               {/* Primary road stroke */}
               <path
@@ -140,59 +180,52 @@ function UnitPathTrack({
                 fill="none"
                 stroke={
                   isCompletedEdge
-                    ? '#10B981'
+                    ? '#72C9A6'
                     : isLockedEdge
                       ? '#CBD5E1'
                       : isNextMilestone
-                        ? '#F59E0B'
+                        ? '#F4C95D'
                         : activeTrailColor
                 }
-                strokeWidth={isLockedEdge ? '7' : '10'}
+                strokeWidth={isLockedEdge ? '7' : '11'}
                 strokeLinecap="round"
-                strokeDasharray={isLockedEdge ? '11 13' : undefined}
+                strokeDasharray={isLockedEdge ? '10 13' : undefined}
               />
 
-              {/* Subtle inner highlight thread on unlocked segments */}
+              {/* Storybook dashed stitch thread inside unlocked roads */}
               {!isLockedEdge && (
                 <path
                   d={d}
                   fill="none"
-                  stroke="rgba(255, 255, 255, 0.42)"
-                  strokeWidth="3"
+                  stroke="#FFF9F0"
+                  strokeOpacity="0.65"
+                  strokeWidth="2.5"
                   strokeLinecap="round"
-                  strokeDasharray="6 15"
+                  strokeDasharray="6 14"
                 />
               )}
 
-              {/* Stepping-stone marker at midpoint */}
+              {/* Stepping-stone bead at midpoint */}
               <circle
                 cx={mid.x}
                 cy={mid.y}
-                r={isLockedEdge ? 4.5 : 6}
-                fill={
-                  isCompletedEdge
-                    ? '#ECFDF5'
-                    : isLockedEdge
-                      ? '#F1F5F9'
-                      : '#FFFFFF'
-                }
+                r={isLockedEdge ? 4.5 : 6.5}
+                fill={isLockedEdge ? '#F8FAFC' : '#FFF9F0'}
                 stroke={
                   isCompletedEdge
-                    ? '#059669'
+                    ? '#26364A'
                     : isLockedEdge
                       ? '#94A3B8'
-                      : isNextMilestone
-                        ? '#D97706'
-                        : activeTrailColor
+                      : '#26364A'
                 }
-                strokeWidth="2.5"
+                strokeWidth={isLockedEdge ? '2' : '2.5'}
               />
             </g>
           );
         })}
       </svg>
 
-      {/* Lesson Medallion Nodes — strictly centered at (leftPct%, topPct%) */}
+      {/* Lesson Medallion Nodes */}
       {nodes.map((node, index) => {
         const coord = PATH_NODE_COORDS[index];
         const leftPct = (coord.x / STAGE_WIDTH) * 100;
@@ -206,43 +239,44 @@ function UnitPathTrack({
         const showLockedTooltip = lockedFeedback?.nodeId === node.scene.id;
         const showAnchoredPopover =
           !isLocked && activePopoverNodeId === node.scene.id;
+
         const isRightSideNode = coord.x >= 260;
         const isLeftSideNode = coord.x <= 160;
         const popoverHorizontalClass = isRightSideNode
-          ? 'right-[-16px] sm:right-[-24px] lg:left-1/2 lg:right-auto lg:-translate-x-1/2'
+          ? 'right-[-12px] sm:right-[-20px] lg:left-1/2 lg:right-auto lg:-translate-x-1/2'
           : isLeftSideNode
-            ? 'left-[-16px] sm:left-[-24px] lg:left-1/2 lg:-translate-x-1/2'
+            ? 'left-[-12px] sm:left-[-20px] lg:left-1/2 lg:-translate-x-1/2'
             : 'left-1/2 -translate-x-1/2';
         const arrowHorizontalClass = isRightSideNode
-          ? 'mr-[48px] sm:mr-[60px] lg:mx-auto'
+          ? 'mr-[44px] sm:mr-[56px] lg:mx-auto'
           : isLeftSideNode
-            ? 'ml-[48px] sm:ml-[60px] lg:mx-auto'
+            ? 'ml-[44px] sm:ml-[56px] lg:mx-auto'
             : 'mx-auto';
 
-        // Medallion surface & 3D bevel gradients
+        // Storybook Medallion 3D Bevel Styling
         let medallionSurface =
-          'bg-gradient-to-b from-[#F1F5F9] to-[#E2E8F0] border-b-[6px] border-[#CBD5E1] text-slate-400 shadow-[0_6px_14px_rgba(15,23,42,0.06)] hover:from-[#E2E8F0] hover:to-[#CBD5E1]/90';
+          'bg-[#F3ECE0] border-2 border-[#26364A]/25 border-b-[6px] border-b-[#26364A]/25 text-[#26364A]/45 shadow-[0_6px_14px_rgba(38,54,74,0.06)] hover:bg-[#EAE1D2]';
 
         if (isCompleted && isMilestone) {
           medallionSurface =
-            'bg-gradient-to-b from-[#FBBF24] via-[#F59E0B] to-[#D97706] border-b-[8px] border-[#92400E] text-white shadow-[0_12px_26px_rgba(217,119,6,0.34)] hover:-translate-y-0.5 hover:brightness-105 active:translate-y-1 active:border-b-[2px]';
+            'bg-[#F4C95D] border-2 border-[#26364A] border-b-[8px] text-[#26364A] shadow-[0_12px_24px_rgba(244,201,93,0.34)] hover:-translate-y-0.5 hover:brightness-105 active:translate-y-1 active:border-b-[3px]';
         } else if (isCompleted) {
           medallionSurface =
-            'bg-gradient-to-b from-[#34D399] via-[#10B981] to-[#059669] border-b-[8px] border-[#047857] text-white shadow-[0_12px_24px_rgba(5,150,105,0.28)] hover:-translate-y-0.5 hover:brightness-105 active:translate-y-1 active:border-b-[2px]';
+            'bg-[#72C9A6] border-2 border-[#26364A] border-b-[8px] text-[#26364A] shadow-[0_12px_24px_rgba(114,201,166,0.30)] hover:-translate-y-0.5 hover:brightness-105 active:translate-y-1 active:border-b-[3px]';
         } else if (isCurrent && isMilestone) {
           medallionSurface =
-            'bg-gradient-to-b from-[#8B5CF6] via-[#7C3AED] to-[#6D28D9] border-b-[8px] border-[#4C1D95] text-white shadow-[0_0_0_6px_rgba(255,255,255,0.92),0_14px_30px_rgba(109,40,217,0.36)] hover:-translate-y-0.5 hover:brightness-105 active:translate-y-1 active:border-b-[2px]';
+            'bg-[#F4C95D] border-2 border-[#26364A] border-b-[8px] text-[#26364A] shadow-[0_0_0_6px_rgba(255,249,240,0.95),0_14px_28px_rgba(242,124,104,0.30)] hover:-translate-y-0.5 hover:brightness-105 active:translate-y-1 active:border-b-[3px]';
         } else if (isCurrent) {
           medallionSurface =
-            'bg-gradient-to-b from-[#FB923C] via-[#F97316] to-[#EA580C] border-b-[8px] border-[#9A3412] text-white shadow-[0_0_0_6px_rgba(255,255,255,0.92),0_14px_30px_rgba(234,88,12,0.34)] hover:-translate-y-0.5 hover:brightness-105 active:translate-y-1 active:border-b-[2px]';
+            'bg-[#F27C68] border-2 border-[#26364A] border-b-[8px] text-[#26364A] shadow-[0_0_0_6px_rgba(255,249,240,0.95),0_14px_28px_rgba(242,124,104,0.34)] hover:-translate-y-0.5 hover:brightness-105 active:translate-y-1 active:border-b-[3px]';
         } else if (isLocked && isMilestone) {
           medallionSurface =
-            'bg-gradient-to-b from-[#FEF3C7]/90 to-[#FDE68A]/75 border-b-[6px] border-[#F59E0B]/45 text-[#B45309]/70 shadow-[0_6px_16px_rgba(217,119,6,0.10)] hover:brightness-98';
+            'bg-[#F4C95D]/28 border-2 border-dashed border-[#26364A]/30 border-b-[6px] border-b-[#26364A]/25 text-[#26364A]/55 shadow-[0_6px_14px_rgba(244,201,93,0.12)] hover:bg-[#F4C95D]/38';
         }
 
         const medallionSize = isMilestone
-          ? 'w-[92px] h-[92px] sm:w-[102px] sm:h-[102px]'
-          : 'w-[84px] h-[84px] sm:w-[92px] sm:h-[92px]';
+          ? 'w-[90px] h-[90px] sm:w-[102px] sm:h-[102px]'
+          : 'w-[82px] h-[82px] sm:w-[92px] sm:h-[92px]';
 
         return (
           <div
@@ -258,23 +292,15 @@ function UnitPathTrack({
                   : 'z-10'
             }`}
           >
-            {/* Floating "ابدأ هنا!" Speech Bubble anchored strictly ABOVE the medallion */}
+            {/* Floating "ابدأ هنا!" Speech Bubble anchored strictly ABOVE the active lesson */}
             {isCurrent && !showAnchoredPopover && (
               <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 animate-huka-float pointer-events-none">
-                <div
-                  className={`px-3.5 py-1.5 rounded-2xl bg-white border-2 text-xs font-extrabold shadow-md whitespace-nowrap flex items-center gap-1.5 ${
-                    isMilestone
-                      ? 'border-[#7C3AED] text-[#6D28D9]'
-                      : 'border-[#EA580C] text-[#EA580C]'
-                  }`}
-                >
-                  <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <div className="px-3.5 py-1.5 rounded-2xl bg-[#FFF9F0] border-2 border-[#26364A] text-[#26364A] text-xs font-extrabold shadow-[0_4px_0_#26364A] whitespace-nowrap flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#F27C68] shrink-0" aria-hidden="true" />
                   <span>{isMilestone ? 'تحدي المرحلة · ابدأ!' : 'ابدأ هنا!'}</span>
                 </div>
                 <div
-                  className={`w-3 h-3 bg-white border-r-2 border-b-2 rotate-45 mx-auto -mt-1.5 ${
-                    isMilestone ? 'border-[#7C3AED]' : 'border-[#EA580C]'
-                  }`}
+                  className="w-3 h-3 bg-[#FFF9F0] border-r-2 border-b-2 border-[#26364A] rotate-45 mx-auto -mt-1.5"
                   aria-hidden="true"
                 />
               </div>
@@ -284,29 +310,29 @@ function UnitPathTrack({
             {showLockedTooltip && lockedFeedback && (
               <div
                 role="status"
-                className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-[225px] sm:w-[250px] animate-huka-pop"
+                className="absolute bottom-full left-1/2 -translate-x-1/2 mb-3 w-[225px] sm:w-[252px] animate-huka-pop"
               >
-                <div className="px-3.5 py-2.5 rounded-2xl bg-[#182230] text-white text-xs font-bold text-center shadow-xl leading-relaxed">
+                <div className="px-3.5 py-2.5 rounded-2xl bg-[#26364A] border-2 border-[#26364A] text-[#FFF9F0] text-xs font-bold text-center shadow-xl leading-relaxed">
                   {lockedFeedback.message}
                 </div>
                 <div
-                  className="w-3 h-3 bg-[#182230] rotate-45 mx-auto -mt-1.5"
+                  className="w-3 h-3 bg-[#26364A] rotate-45 mx-auto -mt-1.5"
                   aria-hidden="true"
                 />
               </div>
             )}
 
-            {/* Pulsing Halo Ring on Active Lesson */}
+            {/* Pulsing Halo Ring on Current Lesson */}
             {isCurrent && (
               <span
                 aria-hidden="true"
                 className={`absolute inset-[-10px] rounded-full border-[3px] animate-huka-pulse-ring pointer-events-none ${
-                  isMilestone ? 'border-[#7C3AED]/55' : 'border-[#EA580C]/55'
+                  isMilestone ? 'border-[#F4C95D]/80' : 'border-[#F27C68]/70'
                 }`}
               />
             )}
 
-            {/* Circular 3D Medallion Button */}
+            {/* Circular 3D Storybook Medallion Button */}
             <button
               type="button"
               onClick={() => onNodeClick(node)}
@@ -317,24 +343,24 @@ function UnitPathTrack({
               }
               className={`group relative ${medallionSize} rounded-full flex items-center justify-center transition-all duration-150 cursor-pointer focus-visible:outline-offset-4 ${medallionSurface}`}
             >
-              {/* Inner crisp highlight ring */}
+              {/* Inner subtle ring */}
               <span
                 aria-hidden="true"
                 className={`absolute inset-1.5 rounded-full border pointer-events-none ${
-                  isLocked ? 'border-white/55' : 'border-white/40'
+                  isLocked ? 'border-white/50' : 'border-[#26364A]/20'
                 }`}
               />
 
-              {/* Circular Story Artwork Badge on Unlocked Nodes */}
+              {/* Circular Scene Artwork Sticker on Unlocked Nodes */}
               {!isLocked && (
-                <span className="absolute -top-1.5 -left-1.5 w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border-[2.5px] border-white shadow-md bg-white">
+                <span className="absolute -top-1.5 -left-1.5 w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border-2 border-[#26364A] shadow-sm bg-[#FFF9F0]">
                   <SceneArtwork scene={node.scene} />
                 </span>
               )}
 
               {/* Earned Score Badge on Completed Nodes */}
               {isCompleted && (
-                <span className="absolute -bottom-1 -right-2 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#182230] border-2 border-white text-[#FBBF24] text-[10px] font-extrabold tabular-nums shadow-sm">
+                <span className="absolute -bottom-1.5 -right-2 inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#26364A] border-2 border-[#FFF9F0] text-[#F4C95D] text-[10px] font-extrabold tabular-nums shadow-sm">
                   <Star className="w-2.5 h-2.5 fill-current" aria-hidden="true" />
                   <span>+{bestPoints ?? 15}</span>
                 </span>
@@ -342,13 +368,13 @@ function UnitPathTrack({
 
               {/* Node Glyph */}
               {isCompleted && isMilestone ? (
-                <Crown className="w-10 h-10 stroke-[2.4]" aria-hidden="true" />
+                <Crown className="w-9 h-9 stroke-[2.3]" aria-hidden="true" />
               ) : isCompleted ? (
                 <Check className="w-9 h-9 stroke-[3.2]" aria-hidden="true" />
               ) : isCurrent && isMilestone ? (
                 <Trophy className="w-9 h-9 stroke-[2.3]" aria-hidden="true" />
               ) : isCurrent ? (
-                <Play className="w-9 h-9 fill-current mr-0.5" aria-hidden="true" />
+                <Play className="w-8 h-8 fill-current mr-0.5" aria-hidden="true" />
               ) : isMilestone ? (
                 <div className="flex flex-col items-center gap-0.5">
                   <Crown className="w-5 h-5" aria-hidden="true" />
@@ -356,39 +382,39 @@ function UnitPathTrack({
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-0.5">
-                  <Lock className="w-5 h-5 text-slate-500" aria-hidden="true" />
-                  <span className="text-[10px] font-extrabold text-slate-500 tabular-nums">
+                  <Lock className="w-4 h-4" aria-hidden="true" />
+                  <span className="text-[11px] font-extrabold tabular-nums">
                     {node.unitOrder}
                   </span>
                 </div>
               )}
             </button>
 
-            {/* Clean Typographic Title Label anchored strictly BELOW the medallion */}
+            {/* Clean Typographic Title Label anchored below the medallion */}
             <button
               type="button"
               onClick={() => onNodeClick(node)}
-              className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-[152px] sm:w-[176px] text-center cursor-pointer group focus-visible:outline-offset-2"
+              className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-[148px] sm:w-[172px] text-center cursor-pointer group focus-visible:outline-offset-2"
             >
               <div
-                className={`px-2.5 py-1.5 rounded-2xl backdrop-blur-md transition-all ${
+                className={`px-2.5 py-1.5 rounded-2xl transition-all ${
                   isLocked
-                    ? 'bg-white/55 text-slate-500 group-hover:bg-white/75'
+                    ? 'bg-[#FFF9F0]/75 text-[#26364A]/55 group-hover:bg-white/85'
                     : isCurrent
-                      ? 'bg-white/88 shadow-sm text-[#182230] group-hover:bg-white'
-                      : 'bg-white/80 shadow-xs text-[#182230] group-hover:bg-white'
+                      ? 'bg-white/95 border border-[#26364A]/20 shadow-sm text-[#26364A] group-hover:bg-white'
+                      : 'bg-white/85 border border-[#26364A]/12 shadow-xs text-[#26364A] group-hover:bg-white'
                 }`}
               >
                 <div className="text-[11px] sm:text-xs font-extrabold leading-snug line-clamp-2">
                   <span
                     className={`tabular-nums ml-1 ${
                       isLocked
-                        ? 'text-slate-400'
-                        : isMilestone
-                          ? 'text-[#D97706]'
-                          : isCurrent
-                            ? 'text-[#EA580C]'
-                            : 'text-[#059669]'
+                        ? 'text-[#26364A]/40'
+                        : isCurrent
+                          ? 'text-[#F27C68]'
+                          : isMilestone
+                            ? 'text-[#26364A]'
+                            : 'text-[#5799D0]'
                     }`}
                   >
                     {node.unitOrder}.
@@ -397,21 +423,21 @@ function UnitPathTrack({
                 </div>
                 <div className="text-[10px] font-bold mt-0.5">
                   {isMilestone && !isLocked && !isCompleted ? (
-                    <span className="text-[#7C3AED]">تحدي نهاية الوحدة</span>
+                    <span className="text-[#C94B37]">تحدي نهاية الوحدة</span>
                   ) : isCompleted ? (
-                    <span className="text-[#059669]">مكتمل</span>
+                    <span className="text-[#1D7A59]">مكتمل · أعد</span>
                   ) : isCurrent ? (
-                    <span className="text-[#EA580C]">جاهز للبدء</span>
+                    <span className="text-[#C94B37]">جاهز للبدء</span>
                   ) : isMilestone ? (
-                    <span className="text-[#B45309]/80">تحدي مقفل</span>
+                    <span className="text-[#26364A]/55">تحدي مقفل</span>
                   ) : (
-                    <span className="text-slate-400">مقفل</span>
+                    <span className="text-[#26364A]/45">مقفل</span>
                   )}
                 </div>
               </div>
             </button>
 
-            {/* Anchored Quick-Start Popover right next to the tapped node (Mobile + Desktop) */}
+            {/* Anchored Touch-Friendly Preview Popover right next to tapped node */}
             {showAnchoredPopover && (
               <div
                 ref={(el) => {
@@ -427,7 +453,7 @@ function UnitPathTrack({
                     });
                   }
                 }}
-                className={`absolute ${popoverHorizontalClass} w-[240px] sm:w-64 z-40 scroll-mt-24 scroll-mb-28 animate-huka-pop ${
+                className={`absolute ${popoverHorizontalClass} w-[min(268px,calc(100vw-2.5rem))] sm:w-72 z-40 scroll-mt-24 scroll-mb-28 animate-huka-pop ${
                   index === nodes.length - 1 ? 'bottom-full mb-3' : 'top-full mt-3'
                 }`}
                 role="dialog"
@@ -436,13 +462,13 @@ function UnitPathTrack({
               >
                 {index !== nodes.length - 1 && (
                   <div
-                    className={`w-3.5 h-3.5 bg-white border-t border-l border-[#E7E2D8] rotate-45 -mb-2 relative z-10 ${arrowHorizontalClass}`}
+                    className={`w-3.5 h-3.5 bg-white border-t-2 border-l-2 border-[#26364A] rotate-45 -mb-2 relative z-10 ${arrowHorizontalClass}`}
                     aria-hidden="true"
                   />
                 )}
-                <div className="relative bg-white/98 backdrop-blur-md border border-[#E7E2D8] rounded-2xl p-3.5 sm:p-4 shadow-[0_18px_40px_rgba(24,34,48,0.18)] space-y-2.5 text-right">
+                <div className="relative bg-white border-2 border-[#26364A] rounded-2xl p-3.5 sm:p-4 shadow-[0_10px_0_rgba(38,54,74,0.10),0_18px_36px_rgba(38,54,74,0.18)] space-y-3 text-right">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="text-[11px] font-bold text-[#0284C7]">
+                    <div className="font-tagline text-xs font-bold text-[#5799D0]">
                       الوحدة {node.scene.unit} · الدرس {node.unitOrder}
                       {isMilestone ? ' · محطة تحدي' : ''}
                     </div>
@@ -453,17 +479,27 @@ function UnitPathTrack({
                         onClosePopover();
                       }}
                       aria-label="إغلاق المعاينة"
-                      className="text-slate-400 hover:text-[#182230] p-1 -m-1 cursor-pointer"
+                      className="min-w-[36px] min-h-[36px] -m-1.5 flex items-center justify-center rounded-lg text-[#26364A]/60 hover:text-[#26364A] hover:bg-[#FFF9F0] cursor-pointer"
                     >
                       <X className="w-4 h-4" aria-hidden="true" />
                     </button>
                   </div>
 
-                  <h3 className="font-secondary text-base font-bold text-[#182230] leading-snug">
-                    {node.scene.title}
-                  </h3>
+                  <div className="flex items-center gap-3">
+                    <div className="w-16 h-14 rounded-xl overflow-hidden border border-[#26364A]/20 bg-[#FFF9F0] shrink-0">
+                      <SceneArtwork scene={node.scene} />
+                    </div>
+                    <div className="min-w-0 space-y-0.5">
+                      <h3 className="font-secondary text-base font-bold text-[#26364A] leading-snug">
+                        {node.scene.title}
+                      </h3>
+                      <p className="text-[11px] font-semibold text-[#26364A]/65">
+                        {node.scene.stageLabel}
+                      </p>
+                    </div>
+                  </div>
 
-                  <p className="text-xs text-[#475569] leading-relaxed line-clamp-2">
+                  <p className="text-xs text-[#26364A]/80 leading-relaxed line-clamp-2">
                     {node.scene.promptQuestion}
                   </p>
 
@@ -473,12 +509,12 @@ function UnitPathTrack({
                       e.stopPropagation();
                       onStartLesson(node.scene);
                     }}
-                    className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-white text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                    className={`w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border-2 border-[#26364A] text-[#26364A] text-xs sm:text-sm font-extrabold shadow-[0_4px_0_#26364A] active:translate-y-0.5 active:shadow-[0_2px_0_#26364A] transition-all cursor-pointer ${
                       isCompleted
-                        ? 'bg-[#059669] hover:bg-emerald-700 shadow-[0_3px_0_#065F46]'
+                        ? 'bg-[#72C9A6] hover:bg-[#5eb995]'
                         : isMilestone
-                          ? 'bg-[#7C3AED] hover:bg-violet-700 shadow-[0_3px_0_#4C1D95]'
-                          : 'bg-[#EA580C] hover:bg-[#C2410C] shadow-[0_3px_0_#9A3412]'
+                          ? 'bg-[#F4C95D] hover:bg-[#ecc04b]'
+                          : 'bg-[#F27C68] hover:bg-[#ea6953]'
                     }`}
                   >
                     <span>
@@ -488,12 +524,12 @@ function UnitPathTrack({
                           ? 'ابدأ تحدي الوحدة'
                           : 'ابدأ الدرس'}
                     </span>
-                    <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                    <ArrowLeft className="w-4 h-4 stroke-[2.4]" aria-hidden="true" />
                   </button>
                 </div>
                 {index === nodes.length - 1 && (
                   <div
-                    className={`w-3.5 h-3.5 bg-white border-r border-b border-[#E7E2D8] rotate-45 -mt-2 relative z-10 ${arrowHorizontalClass}`}
+                    className={`w-3.5 h-3.5 bg-white border-r-2 border-b-2 border-[#26364A] rotate-45 -mt-2 relative z-10 ${arrowHorizontalClass}`}
                     aria-hidden="true"
                   />
                 )}
@@ -524,55 +560,62 @@ function UnitSectionBanner({
   const isComplete = completedCount >= 5;
   const isUnit1 = unitNumber === 1;
 
-  const bannerStyle = isLocked
-    ? 'bg-white/60 backdrop-blur-md border-2 border-dashed border-slate-300/90 text-slate-700'
+  const ribbonColor = isLocked
+    ? 'bg-[#EAE2D6] text-[#26364A]/70'
     : isUnit1
-      ? 'bg-gradient-to-l from-[#0284C7] via-[#0EA5E9] to-[#0284C7] text-white shadow-[0_12px_30px_rgba(2,132,199,0.22)]'
-      : 'bg-gradient-to-l from-[#EA580C] via-[#F59E0B] to-[#EA580C] text-white shadow-[0_12px_30px_rgba(234,88,12,0.22)]';
+      ? 'bg-[#5799D0] text-[#FFF9F0]'
+      : 'bg-[#F27C68] text-[#26364A]';
 
   return (
-    <div className={`rounded-3xl p-5 sm:p-6 transition-all ${bannerStyle}`}>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="space-y-1.5 flex-1">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold">
-            <span
-              className={`inline-flex items-center gap-1.5 ${
-                isLocked ? 'text-slate-500' : 'text-white/90'
-              }`}
-            >
-              {isLocked ? (
-                <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-              ) : isUnit1 ? (
-                <Star className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-              ) : (
-                <Trophy className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-              <span>{unit.badgeLabel}</span>
+    <div
+      className={`overflow-hidden rounded-[1.75rem_1.25rem_2rem_1.35rem] border-2 transition-all ${
+        isLocked
+          ? 'bg-white/75 border-dashed border-[#26364A]/30 text-[#26364A]/75'
+          : 'bg-white/95 border-[#26364A] text-[#26364A] shadow-[0_8px_0_rgba(38,54,74,0.08)]'
+      }`}
+    >
+      {/* Colored Storybook Chapter Ribbon */}
+      <div
+        className={`px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b-2 ${
+          isLocked ? 'border-dashed border-[#26364A]/20' : 'border-[#26364A]'
+        } ${ribbonColor}`}
+      >
+        <div className="inline-flex items-center gap-2 text-xs font-extrabold">
+          {isLocked ? (
+            <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          ) : isUnit1 ? (
+            <BookOpen className="w-4 h-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <Trophy className="w-4 h-4 shrink-0" aria-hidden="true" />
+          )}
+          <span>{unit.badgeLabel}</span>
+        </div>
+
+        <div className="text-xs font-extrabold tabular-nums flex items-center gap-2">
+          {isComplete && (
+            <span className="inline-flex items-center gap-1">
+              <Check className="w-3.5 h-3.5 stroke-[3]" aria-hidden="true" />
+              <span>مكتملة</span>
             </span>
+          )}
+          <span>{isLocked ? 'مقفلة (0 / 5)' : `${completedCount} / 5 دروس`}</span>
+        </div>
+      </div>
 
-            {isComplete && (
-              <>
-                <span aria-hidden="true" className="opacity-60">·</span>
-                <span className="inline-flex items-center gap-1 text-emerald-100">
-                  <Check className="w-3.5 h-3.5 stroke-[3]" aria-hidden="true" />
-                  <span>مكتملة بالكامل</span>
-                </span>
-              </>
-            )}
-          </div>
-
-          <h2 className="font-secondary text-xl sm:text-2xl font-bold text-balance">
+      {/* Crisp Chapter Body */}
+      <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1.5 flex-1">
+          <h2 className="font-secondary text-xl sm:text-2xl font-bold text-[#26364A] text-balance">
             {unit.title}
           </h2>
-
-          <p
-            className={`text-xs sm:text-sm leading-relaxed flex items-start gap-1.5 ${
-              isLocked ? 'text-slate-600' : 'text-white/95'
-            }`}
-          >
+          <p className="text-xs sm:text-sm leading-relaxed text-[#26364A]/80 flex items-start gap-2">
             <Target
               className={`w-4 h-4 shrink-0 mt-0.5 ${
-                isLocked ? 'text-[#EA580C]' : 'text-white/90'
+                isLocked
+                  ? 'text-[#F27C68]'
+                  : isUnit1
+                    ? 'text-[#5799D0]'
+                    : 'text-[#F27C68]'
               }`}
               aria-hidden="true"
             />
@@ -584,42 +627,28 @@ function UnitSectionBanner({
           </p>
         </div>
 
-        {/* 5-Lesson Progress Indicator */}
-        <div
-          className={`shrink-0 rounded-2xl px-4 py-3 min-w-[168px] space-y-2 ${
-            isLocked
-              ? 'bg-white/75 border border-slate-200 text-slate-600'
-              : 'bg-white/16 backdrop-blur-xs border border-white/25 text-white'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-3 text-xs font-extrabold tabular-nums">
-            <span>{isLocked ? 'مقفلة' : 'تقدّم الوحدة'}</span>
-            <span>{isLocked ? '0 / 5' : `${completedCount} / 5`}</span>
-          </div>
-
+        {/* 5-Lesson Step Meter */}
+        <div className="shrink-0 sm:min-w-[164px] space-y-1.5">
           <div className="flex items-center gap-1.5" aria-hidden="true">
             {[1, 2, 3, 4, 5].map((step) => {
               const filled = !isLocked && step <= completedCount;
               return (
                 <div
                   key={step}
-                  className={`h-2 flex-1 rounded-full transition-all ${
+                  className={`h-2.5 flex-1 rounded-full border transition-all ${
                     isLocked
-                      ? 'bg-slate-200'
+                      ? 'bg-[#F3ECE0] border-[#26364A]/15'
                       : filled
-                        ? 'bg-white'
-                        : 'bg-white/30'
+                        ? isUnit1
+                          ? 'bg-[#72C9A6] border-[#26364A]'
+                          : 'bg-[#F4C95D] border-[#26364A]'
+                        : 'bg-[#FFF9F0] border-[#26364A]/20'
                   }`}
                 />
               );
             })}
           </div>
-
-          <div
-            className={`text-[11px] font-bold tabular-nums ${
-              isLocked ? 'text-slate-500' : 'text-white/90'
-            }`}
-          >
+          <div className="text-[11px] font-bold text-[#26364A]/70 tabular-nums sm:text-left">
             {isLocked ? 'أتمم الوحدة 1 أولاً' : `${pct}% مكتمل`}
           </div>
         </div>
@@ -638,6 +667,16 @@ export function AdventureMapView({
   const mapProgress = useMemo(
     () => computeAdventureMapProgress(SCENES_LIBRARY, completedSceneIds),
     [completedSceneIds],
+  );
+
+  const achievements = useMemo(() => computeAchievements(attempts), [attempts]);
+  const unlockedAchievementsCount = useMemo(
+    () => achievements.filter((a) => a.unlocked).length,
+    [achievements],
+  );
+  const totalPoints = useMemo(
+    () => attempts.reduce((sum, item) => sum + item.pointsEarned, 0),
+    [attempts],
   );
 
   const [selectedNodeId, setSelectedNodeId] = useState<string>(
@@ -774,274 +813,353 @@ export function AdventureMapView({
   const selectedBestPoints = pointsByScene.get(selectedNode.scene.id);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-7 animate-huka-enter">
-      {/* Translucent Atmospheric Header Strip (blends into InteractiveBackground) */}
-      <section className="bg-white/55 backdrop-blur-md border border-white/75 rounded-3xl p-4 sm:p-6 shadow-[0_10px_32px_rgba(24,34,48,0.05)] space-y-4">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="font-secondary text-2xl sm:text-3xl font-bold text-[#182230] text-balance">
-                خارطة مغامرة {child.name}
-              </h1>
-              <button
-                type="button"
-                onClick={onEditProfile}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white/80 hover:bg-white border border-[#E7E2D8] text-xs font-bold text-[#475569] hover:text-[#182230] transition-colors cursor-pointer"
-              >
-                <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>تعديل الاسم والعمر</span>
-              </button>
+    <div className="relative overflow-x-clip">
+      {/* Dedicated Warm Cream (#FFF9F0) Storybook Backdrop scoped to AdventureMapView */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 -z-10 pointer-events-none bg-[#FFF9F0] overflow-hidden"
+      >
+        <div
+          className="absolute -top-28 -right-24 w-[24rem] h-[24rem] sm:w-[36rem] sm:h-[36rem] rounded-full opacity-45 blur-3xl"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(244, 201, 93, 0.32) 0%, rgba(242, 124, 104, 0.12) 55%, transparent 78%)',
+          }}
+        />
+        <div
+          className="absolute top-1/3 -left-24 w-[22rem] h-[22rem] sm:w-[34rem] sm:h-[34rem] rounded-full opacity-40 blur-3xl"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(87, 153, 208, 0.26) 0%, rgba(114, 201, 166, 0.12) 55%, transparent 78%)',
+          }}
+        />
+        <div
+          className="absolute -bottom-24 right-1/3 w-[22rem] h-[22rem] rounded-full opacity-40 blur-3xl"
+          style={{
+            background:
+              'radial-gradient(circle, rgba(114, 201, 166, 0.24) 0%, rgba(244, 201, 93, 0.12) 55%, transparent 78%)',
+          }}
+        />
+      </div>
+
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 pb-24 sm:py-8 space-y-7 animate-huka-enter">
+        {/* Storybook Journey Header & Real Achievements Strip */}
+        <section className="bg-white/90 backdrop-blur-md border-2 border-[#26364A] rounded-[2rem_1.25rem_2.25rem_1.5rem] p-4 sm:p-6 shadow-[0_8px_0_rgba(38,54,74,0.08)] space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="font-secondary text-2xl sm:text-3xl font-bold text-[#26364A] text-balance">
+                  خارطة مغامرة {child.name}
+                </h1>
+                <button
+                  type="button"
+                  onClick={onEditProfile}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#FFF9F0] hover:bg-[#F4C95D]/35 border border-[#26364A]/25 text-xs font-bold text-[#26364A] transition-colors cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5 text-[#5799D0]" aria-hidden="true" />
+                  <span>تعديل الاسم والعمر</span>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-[#26364A]/80 tabular-nums">
+                <span>العمر {child.age} سنوات</span>
+                <span aria-hidden="true" className="text-[#5799D0]">·</span>
+                <span className="font-bold text-[#26364A]">
+                  {mapProgress.completedCount} من {mapProgress.totalCount} دروس
+                </span>
+                <span aria-hidden="true" className="text-[#F4C95D]">·</span>
+                <span className="inline-flex items-center gap-1 font-extrabold text-[#C94B37]">
+                  <Star className="w-3.5 h-3.5 fill-[#F4C95D] text-[#26364A]" aria-hidden="true" />
+                  <span>{totalPoints} نقطة</span>
+                </span>
+                <span aria-hidden="true" className="text-[#72C9A6]">·</span>
+                <span className="inline-flex items-center gap-1 font-bold text-[#1D7A59]">
+                  <Award className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{unlockedAchievementsCount}/{achievements.length} أوسمة</span>
+                </span>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-[#475569] tabular-nums">
-              <span>العمر {child.age} سنوات</span>
-              <span aria-hidden="true" className="text-slate-300">·</span>
-              <span>
-                التقدّم العام: {mapProgress.completedCount} من {mapProgress.totalCount} دروس
-              </span>
-              <span aria-hidden="true" className="text-slate-300">·</span>
-              <span>تفتح الدروس درساً بعد درس</span>
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+              {/* Segmented Unit Jump Controls */}
+              <div className="flex items-center gap-1 p-1 rounded-xl bg-[#FFF9F0] border border-[#26364A]/20">
+                <button
+                  type="button"
+                  onClick={() => handleJumpToUnit('huka-unit-1')}
+                  className="min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-extrabold text-[#26364A] bg-[#5799D0]/18 hover:bg-[#5799D0]/28 transition-colors whitespace-nowrap cursor-pointer"
+                >
+                  الوحدة 1 ({mapProgress.unit1CompletedCount}/5)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleJumpToUnit('huka-unit-2')}
+                  className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+                    mapProgress.isUnit2Unlocked
+                      ? 'text-[#26364A] hover:bg-[#F27C68]/20'
+                      : 'text-[#26364A]/55 hover:bg-[#26364A]/6'
+                  }`}
+                >
+                  الوحدة 2 ({mapProgress.isUnit2Unlocked ? `${mapProgress.unit2CompletedCount}/5` : 'مقفلة'})
+                </button>
+              </div>
+
+              {/* Direct Resume CTA */}
+              <button
+                type="button"
+                onClick={() => onSelectScene(mapProgress.currentLessonScene)}
+                className="w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#F27C68] hover:bg-[#ea6953] text-[#26364A] border-2 border-[#26364A] text-xs sm:text-sm font-extrabold shadow-[0_4px_0_#26364A] active:translate-y-0.5 active:shadow-[0_2px_0_#26364A] transition-all whitespace-nowrap cursor-pointer"
+              >
+                <span>
+                  {mapProgress.completedCount === mapProgress.totalCount
+                    ? 'أعد التحدي الختامي'
+                    : 'واصل محطتك الآن'}
+                </span>
+                <ArrowLeft className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
+              </button>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Segmented Unit Jump Controls */}
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-white/75 border border-[#E7E2D8]">
+          {/* Full-Width Storybook Progress Ribbon */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-bold text-[#26364A]/70 tabular-nums">
+              <span className="font-tagline text-xs text-[#5799D0]">
+                مسار التقدم الكلّي
+              </span>
+              <span>{totalCompletionPct}% مكتمل</span>
+            </div>
+            <div className="h-3 rounded-full bg-[#FFF9F0] border border-[#26364A]/25 overflow-hidden p-0.5">
+              <div
+                className="h-full rounded-full bg-gradient-to-l from-[#72C9A6] via-[#5799D0] to-[#F27C68] transition-all duration-300"
+                style={{ width: `${Math.max(totalCompletionPct, mapProgress.completedCount > 0 ? 4 : 0)}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Compact Real Achievements Strip (Zero Card-in-Card Clutter) */}
+          <div className="pt-3 border-t border-[#26364A]/10 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-tagline text-xs font-bold text-[#26364A]/75">
+              أوسمة القصة:
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {achievements.map((badge) => (
+                <div
+                  key={badge.id}
+                  title={`${badge.title} — ${badge.description}`}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-bold transition-colors ${
+                    badge.unlocked
+                      ? 'bg-[#F4C95D]/45 border border-[#26364A] text-[#26364A]'
+                      : 'bg-[#FFF9F0] border border-dashed border-[#26364A]/20 text-[#26364A]/45'
+                  }`}
+                >
+                  {badge.unlocked ? (
+                    <Award className="w-3.5 h-3.5 text-[#26364A] shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Lock className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  )}
+                  <span className="whitespace-nowrap">{badge.title}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Accessible Locked Notice Banner */}
+          {lockedFeedback && (
+            <div
+              role="status"
+              className="rounded-2xl bg-[#F4C95D]/35 border-2 border-[#26364A] px-4 py-3 text-xs sm:text-sm font-bold text-[#26364A] flex items-center justify-between gap-3 animate-huka-pop"
+            >
+              <div className="flex items-center gap-2">
+                <Lock className="w-4 h-4 shrink-0 text-[#26364A]" aria-hidden="true" />
+                <span>{lockedFeedback.message}</span>
+              </div>
               <button
                 type="button"
-                onClick={() => handleJumpToUnit('huka-unit-1')}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold text-[#0284C7] hover:bg-[#EFF8FF] transition-colors whitespace-nowrap cursor-pointer"
+                onClick={() => setLockedFeedback(null)}
+                aria-label="إغلاق التنبيه"
+                className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg text-[#26364A]/75 hover:text-[#26364A] cursor-pointer"
               >
-                الوحدة 1 ({mapProgress.unit1CompletedCount}/5)
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                onClick={() => handleJumpToUnit('huka-unit-2')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap cursor-pointer ${
+            </div>
+          )}
+        </section>
+
+        {/* Main 2-Column Roadmap Layout (Winding Path + Desktop Sticky Lesson Companion) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Column 1: Vertical Snake Learning Path */}
+          <div className="lg:col-span-7 space-y-6">
+            {/* ==================== UNIT 1: التأسيس ==================== */}
+            <section id="huka-unit-1" className="space-y-5 scroll-mt-20">
+              <UnitSectionBanner
+                unitNumber={1}
+                completedCount={mapProgress.unit1CompletedCount}
+                isLocked={false}
+              />
+
+              <UnitPathTrack
+                nodes={mapProgress.unit1Nodes}
+                unitNumber={1}
+                unitLocked={false}
+                pointsByScene={pointsByScene}
+                activePopoverNodeId={activePopoverNodeId}
+                lockedFeedback={lockedFeedback}
+                registerNodeRef={registerNodeRef}
+                onNodeClick={handleNodeClick}
+                onStartLesson={onSelectScene}
+                onClosePopover={() => setActivePopoverNodeId(null)}
+              />
+            </section>
+
+            {/* Connected Milestone Checkpoint Gate between Unit 1 & Unit 2 */}
+            <div className="flex flex-col items-center justify-center py-2 space-y-2">
+              <div
+                className={`w-1.5 h-8 rounded-full ${
+                  mapProgress.isUnit2Unlocked ? 'bg-[#72C9A6]' : 'bg-[#26364A]/20'
+                }`}
+                aria-hidden="true"
+              />
+              <div
+                className={`inline-flex items-center gap-2.5 px-5 py-3 rounded-2xl border-2 text-xs sm:text-sm font-extrabold text-center shadow-[0_5px_0_rgba(38,54,74,0.08)] ${
                   mapProgress.isUnit2Unlocked
-                    ? 'text-[#EA580C] hover:bg-[#FFF7ED]'
-                    : 'text-slate-500 hover:bg-slate-100'
+                    ? 'bg-[#72C9A6] border-[#26364A] text-[#26364A]'
+                    : 'bg-[#FFF9F0] border-dashed border-[#F27C68] text-[#26364A]'
                 }`}
               >
-                الوحدة 2 ({mapProgress.isUnit2Unlocked ? `${mapProgress.unit2CompletedCount}/5` : 'مقفلة'})
-              </button>
+                {mapProgress.isUnit2Unlocked ? (
+                  <>
+                    <Trophy className="w-5 h-5 text-[#26364A] shrink-0" aria-hidden="true" />
+                    <span>اجتزت بوابة التأسيس! الوحدة 2: التطوير مفتوحة الآن</span>
+                  </>
+                ) : (
+                  <>
+                    <Flag className="w-4 h-4 text-[#F27C68] shrink-0" aria-hidden="true" />
+                    <span>
+                      نقطة العبور للوحدة 2: أتمم دروس الوحدة 1 الخمسة ({mapProgress.unit1CompletedCount}/5)
+                    </span>
+                  </>
+                )}
+              </div>
+              <div
+                className={`w-1.5 h-8 rounded-full ${
+                  mapProgress.isUnit2Unlocked ? 'bg-[#F27C68]' : 'bg-[#26364A]/20'
+                }`}
+                aria-hidden="true"
+              />
             </div>
 
-            {/* Direct Resume CTA */}
-            <button
-              type="button"
-              onClick={() => onSelectScene(mapProgress.currentLessonScene)}
-              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-extrabold shadow-[0_4px_0_#9A3412] active:translate-y-0.5 active:shadow-[0_2px_0_#9A3412] transition-all whitespace-nowrap cursor-pointer"
-            >
-              <span>
-                {mapProgress.completedCount === mapProgress.totalCount
-                  ? 'أعد التحدي الختامي'
-                  : 'واصل محطتك الآن'}
-              </span>
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            </button>
+            {/* ==================== UNIT 2: التطوير ==================== */}
+            <section id="huka-unit-2" className="space-y-5 pb-6 scroll-mt-20">
+              <UnitSectionBanner
+                unitNumber={2}
+                completedCount={mapProgress.unit2CompletedCount}
+                isLocked={!mapProgress.isUnit2Unlocked}
+                unit1RemainingCount={unit1Remaining}
+              />
+
+              <UnitPathTrack
+                nodes={mapProgress.unit2Nodes}
+                unitNumber={2}
+                unitLocked={!mapProgress.isUnit2Unlocked}
+                pointsByScene={pointsByScene}
+                activePopoverNodeId={activePopoverNodeId}
+                lockedFeedback={lockedFeedback}
+                registerNodeRef={registerNodeRef}
+                onNodeClick={handleNodeClick}
+                onStartLesson={onSelectScene}
+                onClosePopover={() => setActivePopoverNodeId(null)}
+              />
+            </section>
           </div>
-        </div>
 
-        {/* Full-Width Progress Bar */}
-        <div className="space-y-1.5">
-          <div className="h-2.5 rounded-full bg-white/80 border border-[#E7E2D8]/80 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-gradient-to-l from-[#10B981] via-[#0EA5E9] to-[#EA580C] transition-all duration-300"
-              style={{ width: `${totalCompletionPct}%` }}
-            />
-          </div>
-        </div>
-
-        {/* Accessible Locked Notice Banner if User Tapped a Locked Lesson */}
-        {lockedFeedback && (
-          <div
-            role="status"
-            className="rounded-2xl bg-[#FFFBEB]/95 border border-amber-300 px-4 py-3 text-xs sm:text-sm font-bold text-amber-900 flex items-center justify-between gap-3 animate-huka-pop"
-          >
-            <div className="flex items-center gap-2">
-              <Lock className="w-4 h-4 shrink-0 text-[#D97706]" aria-hidden="true" />
-              <span>{lockedFeedback.message}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setLockedFeedback(null)}
-              aria-label="إغلاق التنبيه"
-              className="text-amber-700 hover:text-amber-950 p-1 cursor-pointer"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
-        )}
-      </section>
-
-      {/* Main 2-Column Roadmap Layout (Snake Path + Desktop Sticky Lesson Companion) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Column 1: Vertical Snake Learning Path directly over InteractiveBackground */}
-        <div className="lg:col-span-7 space-y-6">
-          {/* ==================== UNIT 1: التأسيس ==================== */}
-          <section id="huka-unit-1" className="space-y-4 scroll-mt-20">
-            <UnitSectionBanner
-              unitNumber={1}
-              completedCount={mapProgress.unit1CompletedCount}
-              isLocked={false}
-            />
-
-            <UnitPathTrack
-              nodes={mapProgress.unit1Nodes}
-              unitNumber={1}
-              unitLocked={false}
-              pointsByScene={pointsByScene}
-              activePopoverNodeId={activePopoverNodeId}
-              lockedFeedback={lockedFeedback}
-              registerNodeRef={registerNodeRef}
-              onNodeClick={handleNodeClick}
-              onStartLesson={onSelectScene}
-              onClosePopover={() => setActivePopoverNodeId(null)}
-            />
-          </section>
-
-          {/* Connected Milestone Checkpoint Gate between Unit 1 & Unit 2 */}
-          <div className="flex flex-col items-center justify-center py-2 space-y-2">
-            <div
-              className={`w-1.5 h-8 rounded-full ${
-                mapProgress.isUnit2Unlocked ? 'bg-[#10B981]' : 'bg-slate-300/80'
-              }`}
-              aria-hidden="true"
-            />
-            <div
-              className={`inline-flex items-center gap-2.5 px-5 py-3 rounded-2xl border text-xs sm:text-sm font-bold backdrop-blur-md shadow-sm text-center ${
-                mapProgress.isUnit2Unlocked
-                  ? 'bg-emerald-50/95 border-emerald-300 text-[#065F46]'
-                  : 'bg-white/75 border-[#FDBA74] text-[#9A3412]'
-              }`}
-            >
-              {mapProgress.isUnit2Unlocked ? (
-                <>
-                  <Trophy className="w-5 h-5 text-[#059669] shrink-0" aria-hidden="true" />
-                  <span>اجتزت بوابة التأسيس! الوحدة 2: التطوير مفتوحة الآن</span>
-                </>
-              ) : (
-                <>
-                  <Flag className="w-4 h-4 text-[#EA580C] shrink-0" aria-hidden="true" />
-                  <span>
-                    نقطة العبور للوحدة 2: أتمم دروس الوحدة 1 الخمسة ({mapProgress.unit1CompletedCount}/5)
+          {/* Column 2 (Desktop): Sticky Selected Lesson Companion */}
+          <aside className="hidden lg:block lg:col-span-5 sticky top-24 space-y-6">
+            <div className="relative">
+              <div
+                aria-hidden="true"
+                className="absolute -inset-x-2 top-3 -bottom-2 bg-[#F4C95D]/35 rounded-[2.25rem_1.5rem_2.25rem_1.5rem] -rotate-1"
+              />
+              <div className="relative bg-white border-2 border-[#26364A] rounded-[2rem_1.25rem_2.25rem_1.5rem] p-6 shadow-[0_12px_28px_rgba(38,54,74,0.08)] space-y-5">
+                <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
+                  <span className="inline-flex items-center gap-1.5 text-[#5799D0]">
+                    <Compass className="w-4 h-4" aria-hidden="true" />
+                    <span>
+                      الوحدة {selectedNode.scene.unit} · الدرس {selectedNode.unitOrder} من 5
+                    </span>
                   </span>
-                </>
-              )}
+                  <span className="text-[#26364A]/75 tabular-nums">
+                    {selectedIsMilestone
+                      ? 'محطة تحدي'
+                      : selectedIsCompleted
+                        ? `مكتمل (+${selectedBestPoints ?? 15} نقطة)`
+                        : 'الدرس الحالي'}
+                  </span>
+                </div>
+
+                <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-[#FFF9F0] border-2 border-[#26364A]">
+                  <SceneArtwork scene={selectedNode.scene} />
+                </div>
+
+                <div className="space-y-2">
+                  <h2 className="font-secondary text-2xl font-bold text-[#26364A] text-balance">
+                    {selectedNode.scene.title}
+                  </h2>
+                  <p className="text-sm text-[#26364A]/80 leading-relaxed">
+                    {selectedNode.scene.promptQuestion}
+                  </p>
+                </div>
+
+                <div className="text-xs text-[#26364A]/75 leading-relaxed">
+                  <span className="font-bold text-[#26364A]">كلمات مساعدة: </span>
+                  {selectedNode.scene.helperWords.slice(0, 4).join(' · ')}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => onSelectScene(selectedNode.scene)}
+                  className={`w-full min-h-[52px] inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl border-2 border-[#26364A] text-[#26364A] font-extrabold text-sm shadow-[0_5px_0_#26364A] hover:-translate-y-0.5 hover:shadow-[0_6px_0_#26364A] active:translate-y-0.5 active:shadow-[0_2px_0_#26364A] transition-all cursor-pointer ${
+                    selectedIsCompleted
+                      ? 'bg-[#72C9A6] hover:bg-[#5eb995]'
+                      : selectedIsMilestone
+                        ? 'bg-[#F4C95D] hover:bg-[#ecc04b]'
+                        : 'bg-[#F27C68] hover:bg-[#ea6953]'
+                  }`}
+                >
+                  <span>
+                    {selectedIsCompleted
+                      ? 'أعد التمرين وطوّر قصتك'
+                      : selectedIsMilestone
+                        ? 'ابدأ تحدي نهاية الوحدة'
+                        : 'ابدأ هذا الدرس الآن'}
+                  </span>
+                  <ArrowLeft className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
+                </button>
+
+                {/* Hairline Divider & Milestone Tracker */}
+                <div className="pt-4 border-t border-[#26364A]/12 space-y-2.5 text-xs">
+                  <div className="font-tagline font-extrabold text-[#26364A]">
+                    محطات الإنجاز الرئيسية
+                  </div>
+                  <div className="flex items-center justify-between text-[#26364A]/80 tabular-nums">
+                    <span>1. تحدي نهاية التأسيس</span>
+                    <span className={mapProgress.isUnit2Unlocked ? 'font-extrabold text-[#1D7A59]' : 'font-bold'}>
+                      {mapProgress.isUnit2Unlocked ? 'مُنجز ✓' : `${mapProgress.unit1CompletedCount} / 5`}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[#26364A]/80 tabular-nums">
+                    <span>2. كنز المكتبة العائمة (الختام)</span>
+                    <span className={mapProgress.completedCount === 10 ? 'font-extrabold text-[#1D7A59]' : 'font-bold'}>
+                      {mapProgress.completedCount === 10
+                        ? 'مُنجز ✓'
+                        : mapProgress.isUnit2Unlocked
+                          ? `${mapProgress.unit2CompletedCount} / 5`
+                          : 'مقفل'}
+                    </span>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div
-              className={`w-1.5 h-8 rounded-full ${
-                mapProgress.isUnit2Unlocked ? 'bg-[#EA580C]' : 'bg-slate-300/80'
-              }`}
-              aria-hidden="true"
-            />
-          </div>
-
-          {/* ==================== UNIT 2: التطوير ==================== */}
-          <section id="huka-unit-2" className="space-y-4 pb-10 scroll-mt-20">
-            <UnitSectionBanner
-              unitNumber={2}
-              completedCount={mapProgress.unit2CompletedCount}
-              isLocked={!mapProgress.isUnit2Unlocked}
-              unit1RemainingCount={unit1Remaining}
-            />
-
-            <UnitPathTrack
-              nodes={mapProgress.unit2Nodes}
-              unitNumber={2}
-              unitLocked={!mapProgress.isUnit2Unlocked}
-              pointsByScene={pointsByScene}
-              activePopoverNodeId={activePopoverNodeId}
-              lockedFeedback={lockedFeedback}
-              registerNodeRef={registerNodeRef}
-              onNodeClick={handleNodeClick}
-              onStartLesson={onSelectScene}
-              onClosePopover={() => setActivePopoverNodeId(null)}
-            />
-          </section>
+          </aside>
         </div>
-
-        {/* Column 2 (Desktop): Sticky Selected Lesson Companion & Checkpoint Tracker */}
-        <aside className="hidden lg:block lg:col-span-5 sticky top-24 space-y-6">
-          <div className="bg-white/78 backdrop-blur-md border border-white/85 rounded-3xl p-6 shadow-[0_14px_38px_rgba(24,34,48,0.07)] space-y-5">
-            <div className="flex items-center justify-between gap-2 text-xs font-extrabold">
-              <span className="inline-flex items-center gap-1.5 text-[#0284C7]">
-                <Compass className="w-4 h-4" aria-hidden="true" />
-                <span>
-                  الوحدة {selectedNode.scene.unit} · الدرس {selectedNode.unitOrder} من 5
-                </span>
-              </span>
-              <span className="text-[#475569]">
-                {selectedIsMilestone
-                  ? 'محطة تحدي'
-                  : selectedIsCompleted
-                    ? `مكتمل (+${selectedBestPoints ?? 15} نقطة)`
-                    : 'الدرس الحالي'}
-              </span>
-            </div>
-
-            <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-[#F3EFE6] border border-[#E7E2D8]">
-              <SceneArtwork scene={selectedNode.scene} />
-            </div>
-
-            <div className="space-y-2">
-              <h2 className="font-secondary text-2xl font-bold text-[#182230] text-balance">
-                {selectedNode.scene.title}
-              </h2>
-              <p className="text-sm text-[#475569] leading-relaxed">
-                {selectedNode.scene.promptQuestion}
-              </p>
-            </div>
-
-            <div className="text-xs text-[#475569] leading-relaxed">
-              <span className="font-bold text-[#182230]">كلمات مساعدة: </span>
-              {selectedNode.scene.helperWords.slice(0, 4).join(' · ')}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => onSelectScene(selectedNode.scene)}
-              className={`w-full inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-white font-extrabold text-sm transition-all cursor-pointer ${
-                selectedIsCompleted
-                  ? 'bg-[#059669] hover:bg-emerald-700 shadow-[0_4px_0_#065F46]'
-                  : selectedIsMilestone
-                    ? 'bg-[#7C3AED] hover:bg-violet-700 shadow-[0_4px_0_#4C1D95]'
-                    : 'bg-[#EA580C] hover:bg-[#C2410C] shadow-[0_4px_0_#9A3412]'
-              }`}
-            >
-              <span>
-                {selectedIsCompleted
-                  ? 'أعد التمرين وطوّر قصتك'
-                  : selectedIsMilestone
-                    ? 'ابدأ تحدي نهاية الوحدة'
-                    : 'ابدأ هذا الدرس الآن'}
-              </span>
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            </button>
-
-            {/* Hairline Divider & Milestone Summary (Whitespace over nested cards) */}
-            <div className="pt-4 border-t border-[#E7E2D8]/80 space-y-2.5 text-xs">
-              <div className="font-extrabold text-[#182230]">محطات الإنجاز الرئيسية</div>
-              <div className="flex items-center justify-between text-[#475569] tabular-nums">
-                <span>1. تحدي نهاية التأسيس</span>
-                <span className={mapProgress.isUnit2Unlocked ? 'font-bold text-[#059669]' : 'font-semibold'}>
-                  {mapProgress.isUnit2Unlocked ? 'مُنجز ✓' : `${mapProgress.unit1CompletedCount} / 5`}
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-[#475569] tabular-nums">
-                <span>2. كنز المكتبة العائمة (الختام)</span>
-                <span className={mapProgress.completedCount === 10 ? 'font-bold text-[#059669]' : 'font-semibold'}>
-                  {mapProgress.completedCount === 10
-                    ? 'مُنجز ✓'
-                    : mapProgress.isUnit2Unlocked
-                      ? `${mapProgress.unit2CompletedCount} / 5`
-                      : 'مقفل'}
-                </span>
-              </div>
-            </div>
-          </div>
-        </aside>
       </div>
     </div>
   );

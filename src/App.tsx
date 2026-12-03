@@ -31,7 +31,6 @@ export default function App() {
   const [practiceDraftText, setPracticeDraftText] = useState<string>('');
   const [practiceSessionKey, setPracticeSessionKey] = useState<number>(0);
   const [latestAttempt, setLatestAttempt] = useState<ChildAttempt | null>(null);
-  const [isParentUnlocked, setIsParentUnlocked] = useState<boolean>(false);
 
   // Keep child journeys strictly personal and sequential unless parent explicitly syncs
   const skipRemoteSyncRef = useRef<boolean>(true);
@@ -54,7 +53,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [currentScreen, isParentUnlocked]);
+  }, [currentScreen]);
 
   const progressSummary = useMemo(
     () => buildProgressSummary(appState.child, appState.attempts),
@@ -211,8 +210,6 @@ export default function App() {
           {currentScreen === 'parent' && (
             <ParentDashboardView
               appState={appState}
-              isUnlocked={isParentUnlocked}
-              onUnlock={() => setIsParentUnlocked(true)}
               onStartNewChild={handleStartNewChild}
               onRefreshFromDatabase={handleRefreshFromDatabase}
             />

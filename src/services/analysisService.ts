@@ -10,7 +10,7 @@ import type {
   InputMethod,
 } from '../types/huka.ts';
 
-const CLIENT_TIMEOUT_MS = 50000;
+const CLIENT_TIMEOUT_MS = 65000;
 const PROXY_WARMUP_RETRY_DELAYS_MS = [1500, 2500, 3500];
 
 function isHtmlPayload(contentType: string, rawText: string): boolean {
@@ -98,6 +98,8 @@ export async function analyzeAndSaveAttempt(params: {
     let response: Response | null = null;
     let contentType = '';
     let rawText = '';
+    let payload: AnalyzeAttemptApiResponse | null = null;
+    let transientAiRetryUsed = false;
 
     for (let attemptIdx = 0; attemptIdx <= PROXY_WARMUP_RETRY_DELAYS_MS.length; attemptIdx += 1) {
       response = await fetch('/api/analyze', {
@@ -118,21 +120,39 @@ export async function analyzeAndSaveAttempt(params: {
         (response.status === 502 || response.status === 503 || response.status === 504) &&
         !contentType.toLowerCase().includes('application/json');
 
-      if (!isTransientWarmupHtml && !isTransientGatewayStatus) {
-        break;
+      if (isTransientWarmupHtml || isTransientGatewayStatus) {
+        if (attemptIdx < PROXY_WARMUP_RETRY_DELAYS_MS.length) {
+          await waitWithSignal(PROXY_WARMUP_RETRY_DELAYS_MS[attemptIdx], controller.signal);
+          continue;
+        }
+        return {
+          ok: false,
+          errorCode: 'SERVER_STARTING',
+          validationError:
+            'الخادم ما زال يجهّز الاتصال الآن، انتظر بضع ثوانٍ ثم اضغط «أرسل قصتي» مرة أخرى.',
+        };
       }
 
-      if (attemptIdx < PROXY_WARMUP_RETRY_DELAYS_MS.length) {
-        await waitWithSignal(PROXY_WARMUP_RETRY_DELAYS_MS[attemptIdx], controller.signal);
+      try {
+        payload = rawText ? (JSON.parse(rawText) as AnalyzeAttemptApiResponse) : null;
+      } catch {
+        payload = null;
+      }
+
+      const isTransientUpstreamBusy =
+        !response.ok &&
+        payload &&
+        !payload.ok &&
+        (payload.errorCode === 'AI_UPSTREAM_ERROR' || payload.errorCode === 'AI_RATE_LIMITED') &&
+        (response.status === 502 || response.status === 429);
+
+      if (isTransientUpstreamBusy && !transientAiRetryUsed) {
+        transientAiRetryUsed = true;
+        await waitWithSignal(1800, controller.signal);
         continue;
       }
 
-      return {
-        ok: false,
-        errorCode: 'SERVER_STARTING',
-        validationError:
-          'الخادم ما زال يجهّز الاتصال الآن، انتظر بضع ثوانٍ ثم اضغط «أرسل قصتي» مرة أخرى.',
-      };
+      break;
     }
 
     if (!response) {
@@ -141,13 +161,6 @@ export async function analyzeAndSaveAttempt(params: {
         errorCode: 'NETWORK_ERROR',
         validationError: 'تعذر الاتصال بالخادم. يرجى المحاولة مرة أخرى.',
       };
-    }
-
-    let payload: AnalyzeAttemptApiResponse | null = null;
-    try {
-      payload = rawText ? (JSON.parse(rawText) as AnalyzeAttemptApiResponse) : null;
-    } catch {
-      payload = null;
     }
 
     const hasCompleteAnalysis =

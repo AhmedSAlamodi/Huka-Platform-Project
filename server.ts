@@ -40,9 +40,9 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const GEMINI_MODEL = 'gemini-4-hydrogen';
 const GEMINI_FAST_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
-const PRIMARY_ATTEMPT_TIMEOUT_MS = 16000;
-const SECONDARY_ATTEMPT_TIMEOUT_MS = 12000;
-const AI_TIMEOUT_MS = 45000;
+const PRIMARY_ATTEMPT_TIMEOUT_MS = 14000;
+const SECONDARY_ATTEMPT_TIMEOUT_MS = 10000;
+const AI_TIMEOUT_MS = 52000;
 
 function createSupabaseServerClient() {
   const supabaseUrl = process.env.SUPABASE_URL?.trim();
@@ -280,7 +280,12 @@ function logGeminiFailure(params: {
       ? params.error.rawResponseSnippet
       : undefined;
 
-  console.error('[huka-api][Gemini] Call failure', {
+  const logFn =
+    params.action === 'retrying' || params.action === 'switching_to_fast_gemini'
+      ? console.warn
+      : console.error;
+
+  logFn('[huka-api][Gemini] Call failure', {
     timestamp: new Date().toISOString(),
     stage: params.stage,
     model: params.model,
@@ -962,66 +967,84 @@ app.get('/api/attempts', async (_req, res) => {
             return generateAndParseWithModel(modelName, thinkingLevel, combined);
           }, timeoutMs);
 
-        try {
-          return await runModelAttempt(
-            GEMINI_MODEL,
-            ThinkingLevel.LOW,
-            PRIMARY_ATTEMPT_TIMEOUT_MS,
-          );
-        } catch (firstErr) {
-          if (overallSignal.aborted) {
-            throw new Error('AI_TIMEOUT');
-          }
-          const firstClass = classifyGeminiError(firstErr);
-          if (!firstClass.isTransientRetryable) {
-            throw firstErr;
-          }
-
-          logGeminiFailure({
+        const attemptsSchedule: Array<{
+          stage: string;
+          model: string;
+          thinkingLevel: ThinkingLevel;
+          timeoutMs: number;
+          backoffBeforeNextMs: number;
+        }> = [
+          {
             stage: 'primary_attempt_1',
             model: GEMINI_MODEL,
-            action: 'retrying',
-            error: firstErr,
-            category: firstClass.category,
-          });
+            thinkingLevel: ThinkingLevel.LOW,
+            timeoutMs: PRIMARY_ATTEMPT_TIMEOUT_MS,
+            backoffBeforeNextMs: 1100,
+          },
+          {
+            stage: 'primary_attempt_2',
+            model: GEMINI_MODEL,
+            thinkingLevel: ThinkingLevel.LOW,
+            timeoutMs: PRIMARY_ATTEMPT_TIMEOUT_MS,
+            backoffBeforeNextMs: 1600,
+          },
+          {
+            stage: 'fast_fallback_attempt_1',
+            model: GEMINI_FAST_FALLBACK_MODEL,
+            thinkingLevel: ThinkingLevel.MINIMAL,
+            timeoutMs: SECONDARY_ATTEMPT_TIMEOUT_MS,
+            backoffBeforeNextMs: 1800,
+          },
+          {
+            stage: 'fast_fallback_attempt_2',
+            model: GEMINI_FAST_FALLBACK_MODEL,
+            thinkingLevel: ThinkingLevel.MINIMAL,
+            timeoutMs: SECONDARY_ATTEMPT_TIMEOUT_MS,
+            backoffBeforeNextMs: 0,
+          },
+        ];
 
-          const retryDelayMs = firstClass.category === 'RATE_LIMIT' ? 1000 : 500;
-          await new Promise((r) => setTimeout(r, retryDelayMs));
+        let lastError: unknown;
+        for (let i = 0; i < attemptsSchedule.length; i += 1) {
+          const step = attemptsSchedule[i];
           if (overallSignal.aborted) {
             throw new Error('AI_TIMEOUT');
           }
 
           try {
-            return await runModelAttempt(
-              GEMINI_MODEL,
-              ThinkingLevel.LOW,
-              PRIMARY_ATTEMPT_TIMEOUT_MS,
-            );
-          } catch (retryErr) {
+            return await runModelAttempt(step.model, step.thinkingLevel, step.timeoutMs);
+          } catch (err) {
+            lastError = err;
             if (overallSignal.aborted) {
               throw new Error('AI_TIMEOUT');
             }
-            const retryClass = classifyGeminiError(retryErr);
-            if (!retryClass.isTransientRetryable) {
-              throw retryErr;
+            const classified = classifyGeminiError(err);
+            const hasNextAttempt = i < attemptsSchedule.length - 1;
+            if (!classified.isTransientRetryable || !hasNextAttempt) {
+              throw err;
             }
 
+            const nextStep = attemptsSchedule[i + 1];
             logGeminiFailure({
-              stage: 'primary_attempt_2',
-              model: GEMINI_MODEL,
-              action: 'switching_to_fast_gemini',
-              error: retryErr,
-              category: retryClass.category,
+              stage: step.stage,
+              model: step.model,
+              action:
+                nextStep.model !== step.model ? 'switching_to_fast_gemini' : 'retrying',
+              error: err,
+              category: classified.category,
             });
 
-            // Secondary Gemini model attempt before giving up on Gemini
-            return await runModelAttempt(
-              GEMINI_FAST_FALLBACK_MODEL,
-              ThinkingLevel.MINIMAL,
-              SECONDARY_ATTEMPT_TIMEOUT_MS,
-            );
+            const jitterMs = Math.floor(Math.random() * 350);
+            const delayMs =
+              (classified.category === 'RATE_LIMIT'
+                ? step.backoffBeforeNextMs + 600
+                : step.backoffBeforeNextMs) + jitterMs;
+
+            await new Promise((r) => setTimeout(r, delayMs));
           }
         }
+
+        throw lastError;
       };
 
       const { analysis: normalizedAnalysis, model: usedModel } = await runWithTimeout(
