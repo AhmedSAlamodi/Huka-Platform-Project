@@ -12,30 +12,43 @@ function hasLocalStorage(): boolean {
   }
 }
 
+export function createFreshChildState(): HukaAppState {
+  return {
+    child: {
+      id: `child-${Date.now()}`,
+      name: '',
+      age: 9,
+      currentStage: 1,
+      createdAt: new Date().toISOString(),
+    },
+    attempts: [],
+  };
+}
+
 export function loadHukaState(): HukaAppState {
   if (!hasLocalStorage()) {
-    return createInitialDemoState();
+    return createFreshChildState();
   }
 
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
-      const seeded = createInitialDemoState();
-      saveHukaState(seeded);
-      return seeded;
+      const fresh = createFreshChildState();
+      saveHukaState(fresh);
+      return fresh;
     }
     const parsed = JSON.parse(raw) as Partial<HukaAppState>;
     if (!parsed.child || !Array.isArray(parsed.attempts)) {
-      const seeded = createInitialDemoState();
-      saveHukaState(seeded);
-      return seeded;
+      const fresh = createFreshChildState();
+      saveHukaState(fresh);
+      return fresh;
     }
     return {
       child: parsed.child,
       attempts: parsed.attempts,
     };
   } catch {
-    return createInitialDemoState();
+    return createFreshChildState();
   }
 }
 

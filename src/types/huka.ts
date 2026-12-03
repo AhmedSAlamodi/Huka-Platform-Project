@@ -1,11 +1,23 @@
 export type ActivityStage = 1 | 2 | 3;
 
+export type AdventureUnitId = 1 | 2;
+
+export type LessonNodeStatus = 'completed' | 'current' | 'locked';
+
 export type InputMethod = 'text' | 'voice';
 
 export interface StageDefinition {
   stage: ActivityStage;
   title: string;
   description: string;
+}
+
+export interface AdventureUnitDefinition {
+  unit: AdventureUnitId;
+  title: string;
+  shortTitle: string;
+  description: string;
+  badgeLabel: string;
 }
 
 export interface ChildProfile {
@@ -19,6 +31,8 @@ export interface ChildProfile {
 export interface SceneActivity {
   id: string;
   title: string;
+  unit: AdventureUnitId;
+  unitOrder: number;
   stage: ActivityStage;
   stageLabel: string;
   sceneDescription: string;

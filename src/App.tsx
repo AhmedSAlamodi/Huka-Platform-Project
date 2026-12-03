@@ -1,19 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AdventureMapView } from './components/AdventureMapView.tsx';
 import { BackendTestPanel } from './components/BackendTestPanel.tsx';
 import { FeedbackView } from './components/FeedbackView.tsx';
 import { InteractiveBackground } from './components/InteractiveBackground.tsx';
-import { OnboardingView } from './components/OnboardingView.tsx';
+import { ProfileSetupView, WelcomeView } from './components/OnboardingView.tsx';
 import { ParentDashboardView } from './components/ParentDashboardView.tsx';
 import { PracticeView } from './components/PracticeView.tsx';
 import {
   OfflineIndicator,
   PWAEngagementBanner,
 } from './components/PWAEngagementBanner.tsx';
-import { ScenesLibraryView } from './components/ScenesLibraryView.tsx';
 import { TopBar, type HukaScreen } from './components/TopBar.tsx';
 import { SCENES_LIBRARY } from './data/scenes.ts';
-import { buildProgressSummary } from './logic/progress.ts';
+import { buildProgressSummary, isSceneUnlocked } from './logic/progress.ts';
 import {
+  createFreshChildState,
   loadHukaState,
   mergeRemoteAttemptsIntoState,
   resetToDemoState,
@@ -25,14 +26,16 @@ import type { ChildAttempt, HukaAppState, SceneActivity } from './types/huka.ts'
 
 export default function App() {
   const [appState, setAppState] = useState<HukaAppState>(() => loadHukaState());
-  const [currentScreen, setCurrentScreen] = useState<HukaScreen>('onboarding');
+  const [currentScreen, setCurrentScreen] = useState<HukaScreen>('welcome');
   const [hasStarted, setHasStarted] = useState<boolean>(false);
   const [selectedScene, setSelectedScene] = useState<SceneActivity>(SCENES_LIBRARY[0]);
   const [practiceDraftText, setPracticeDraftText] = useState<string>('');
   const [practiceSessionKey, setPracticeSessionKey] = useState<number>(0);
   const [latestAttempt, setLatestAttempt] = useState<ChildAttempt | null>(null);
   const [isParentUnlocked, setIsParentUnlocked] = useState<boolean>(false);
-  const skipRemoteSyncRef = useRef<boolean>(false);
+
+  // Keep fresh child journeys strictly sequential without pulling unrelated remote test rows
+  const skipRemoteSyncRef = useRef<boolean>(appState.child.id !== 'child-demo-1');
 
   useEffect(() => {
     let active = true;
@@ -70,22 +73,24 @@ export default function App() {
   }
 
   function handleStartChildJourney(name: string, age: number) {
-    const isSameChild = appState.child.name === name && appState.child.age === age;
+    const trimmedName = name.trim();
+    const isSameChild = appState.child.name === trimmedName && appState.child.age === age;
     const isSwitchingFromDemoChild =
-      appState.child.id === 'child-demo-1' && name !== appState.child.name;
+      appState.child.id === 'child-demo-1' && trimmedName !== appState.child.name;
 
     if (isSameChild) {
       setHasStarted(true);
-      goToScreen('library');
+      goToScreen('map');
       return;
     }
 
     if (isSwitchingFromDemoChild) {
       skipRemoteSyncRef.current = true;
       const newChildState: HukaAppState = {
+        ...createFreshChildState(),
         child: {
           id: `child-${Date.now()}`,
-          name,
+          name: trimmedName,
           age,
           currentStage: 1,
           createdAt: new Date().toISOString(),
@@ -96,17 +101,23 @@ export default function App() {
       setAppState(newChildState);
       setLatestAttempt(null);
       setHasStarted(true);
-      goToScreen('library');
+      goToScreen('map');
       return;
     }
 
-    const updated = updateChildProfileInState(appState, { name, age });
+    const updated = updateChildProfileInState(appState, { name: trimmedName, age });
     setAppState(updated);
     setHasStarted(true);
-    goToScreen('library');
+    goToScreen('map');
   }
 
   function handleSelectScene(scene: SceneActivity, initialText = '') {
+    if (
+      !initialText &&
+      !isSceneUnlocked(SCENES_LIBRARY, scene.id, progressSummary.completedSceneIds)
+    ) {
+      return;
+    }
     setSelectedScene(scene);
     setPracticeDraftText(initialText);
     setPracticeSessionKey((prev) => prev + 1);
@@ -121,7 +132,6 @@ export default function App() {
   }
 
   function handleCompleteAttempt(nextState: HukaAppState, attempt: ChildAttempt) {
-    skipRemoteSyncRef.current = false;
     setAppState(nextState);
     setLatestAttempt(attempt);
     goToScreen('feedback');
@@ -129,29 +139,20 @@ export default function App() {
 
   function handleStartNewChild() {
     skipRemoteSyncRef.current = true;
-    const freshState: HukaAppState = {
-      child: {
-        id: `child-${Date.now()}`,
-        name: '',
-        age: 9,
-        currentStage: 1,
-        createdAt: new Date().toISOString(),
-      },
-      attempts: [],
-    };
+    const freshState = createFreshChildState();
     saveHukaState(freshState);
     setAppState(freshState);
     setHasStarted(false);
     setLatestAttempt(null);
-    goToScreen('onboarding');
+    goToScreen('profile');
   }
 
   function handleTopBarNavigate(screen: HukaScreen) {
-    if (screen === 'library' && !appState.child.name.trim()) {
-      goToScreen('onboarding');
+    if (screen === 'map' && !appState.child.name.trim()) {
+      goToScreen('profile');
       return;
     }
-    if (screen === 'library') {
+    if (screen === 'map') {
       setHasStarted(true);
     }
     goToScreen(screen);
@@ -186,68 +187,76 @@ export default function App() {
         <main className="flex-1">
           <PWAEngagementBanner />
 
-          {currentScreen === 'onboarding' && (
-          <OnboardingView
-            initialChild={appState.child}
-            onStartChildJourney={handleStartChildJourney}
-          />
-        )}
+          {currentScreen === 'welcome' && (
+            <WelcomeView onEnter={() => goToScreen('profile')} />
+          )}
 
-        {currentScreen === 'library' && (
-          <ScenesLibraryView
-            child={appState.child}
-            attempts={appState.attempts}
-            completedSceneIds={progressSummary.completedSceneIds}
-            onSelectScene={(scene) => handleSelectScene(scene, '')}
-          />
-        )}
+          {currentScreen === 'profile' && (
+            <ProfileSetupView
+              initialChild={appState.child}
+              onBack={() => goToScreen('welcome')}
+              onStartChildJourney={handleStartChildJourney}
+            />
+          )}
 
-        {currentScreen === 'practice' && (
-          <PracticeView
-            key={`${selectedScene.id}-${practiceSessionKey}`}
-            appState={appState}
-            scene={selectedScene}
-            initialText={practiceDraftText}
-            onBackToLibrary={() => goToScreen('library')}
-            onCompleteAttempt={handleCompleteAttempt}
-          />
-        )}
+          {currentScreen === 'map' && (
+            <AdventureMapView
+              child={appState.child}
+              attempts={appState.attempts}
+              completedSceneIds={progressSummary.completedSceneIds}
+              onSelectScene={(scene) => handleSelectScene(scene, '')}
+              onEditProfile={() => goToScreen('profile')}
+            />
+          )}
 
-        {currentScreen === 'feedback' && latestAttempt && (
-          <FeedbackView
-            attempt={latestAttempt}
-            childName={appState.child.name}
-            onImproveAttempt={() => handleImproveAttempt(latestAttempt)}
-            onOpenNextScene={(scene) => handleSelectScene(scene, '')}
-            onBackToLibrary={() => goToScreen('library')}
-            onOpenParentDashboard={() => goToScreen('parent')}
-          />
-        )}
+          {currentScreen === 'practice' && (
+            <PracticeView
+              key={`${selectedScene.id}-${practiceSessionKey}`}
+              appState={appState}
+              scene={selectedScene}
+              initialText={practiceDraftText}
+              onBackToLibrary={() => goToScreen('map')}
+              onCompleteAttempt={handleCompleteAttempt}
+            />
+          )}
 
-        {currentScreen === 'parent' && (
-          <ParentDashboardView
-            appState={appState}
-            isUnlocked={isParentUnlocked}
-            onUnlock={() => setIsParentUnlocked(true)}
-            onResetToDemo={() => {
-              const demoState = resetToDemoState();
-              setAppState(demoState);
-              setHasStarted(true);
-            }}
-            onStartNewChild={handleStartNewChild}
-            onRefreshFromDatabase={handleRefreshFromDatabase}
-          />
-        )}
+          {currentScreen === 'feedback' && latestAttempt && (
+            <FeedbackView
+              attempt={latestAttempt}
+              childName={appState.child.name}
+              completedSceneIds={progressSummary.completedSceneIds}
+              onImproveAttempt={() => handleImproveAttempt(latestAttempt)}
+              onOpenNextScene={(scene) => handleSelectScene(scene, '')}
+              onBackToMap={() => goToScreen('map')}
+              onOpenParentDashboard={() => goToScreen('parent')}
+            />
+          )}
 
-        {currentScreen === 'tester' && (
-          <BackendTestPanel
-            appState={appState}
-            onUpdateState={(nextState) => {
-              setAppState(nextState);
-              setHasStarted(true);
-            }}
-          />
-        )}
+          {currentScreen === 'parent' && (
+            <ParentDashboardView
+              appState={appState}
+              isUnlocked={isParentUnlocked}
+              onUnlock={() => setIsParentUnlocked(true)}
+              onResetToDemo={() => {
+                skipRemoteSyncRef.current = false;
+                const demoState = resetToDemoState();
+                setAppState(demoState);
+                setHasStarted(true);
+              }}
+              onStartNewChild={handleStartNewChild}
+              onRefreshFromDatabase={handleRefreshFromDatabase}
+            />
+          )}
+
+          {currentScreen === 'tester' && (
+            <BackendTestPanel
+              appState={appState}
+              onUpdateState={(nextState) => {
+                setAppState(nextState);
+                setHasStarted(true);
+              }}
+            />
+          )}
         </main>
       </div>
 

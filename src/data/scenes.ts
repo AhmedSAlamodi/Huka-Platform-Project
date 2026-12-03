@@ -1,4 +1,10 @@
-import type { ActivityStage, SceneActivity, StageDefinition } from '../types/huka.ts';
+import type {
+  ActivityStage,
+  AdventureUnitDefinition,
+  AdventureUnitId,
+  SceneActivity,
+  StageDefinition,
+} from '../types/huka.ts';
 
 export const ACTIVITY_STAGES: Record<ActivityStage, StageDefinition> = {
   1: {
@@ -18,10 +24,30 @@ export const ACTIVITY_STAGES: Record<ActivityStage, StageDefinition> = {
   },
 };
 
+export const ADVENTURE_UNITS: Record<AdventureUnitId, AdventureUnitDefinition> = {
+  1: {
+    unit: 1,
+    title: 'الوحدة 1: التأسيس',
+    shortTitle: 'التأسيس',
+    description: 'لاحظ التفاصيل والألوان والأفعال، وابدأ بربط الجمل بترتيب واضح خطوة بخطوة.',
+    badgeLabel: '5 دروس · البداية والربط',
+  },
+  2: {
+    unit: 2,
+    title: 'الوحدة 2: التطوير',
+    shortTitle: 'التطوير',
+    description: 'ارتقِ بمستواك إلى سرد المواقف المتتابعة وتأليف قصص إبداعية متكاملة.',
+    badgeLabel: '5 دروس · السرد والإبداع',
+  },
+};
+
 export const SCENES_LIBRARY: SceneActivity[] = [
+  // ==================== الوحدة 1: التأسيس (5 دروس) ====================
   {
     id: 'garden-day',
     title: 'يوم جميل في الحديقة',
+    unit: 1,
+    unitOrder: 1,
     stage: 1,
     stageLabel: ACTIVITY_STAGES[1].title,
     sceneDescription:
@@ -39,6 +65,8 @@ export const SCENES_LIBRARY: SceneActivity[] = [
   {
     id: 'grandma-kitchen',
     title: 'مطبخ الجدّة الدافئ',
+    unit: 1,
+    unitOrder: 2,
     stage: 1,
     stageLabel: ACTIVITY_STAGES[1].title,
     sceneDescription:
@@ -54,8 +82,29 @@ export const SCENES_LIBRARY: SceneActivity[] = [
     imageAlt: 'جدة وحفيدتها تعدان الخبز معاً في مطبخ دافئ ومليء بالفواكه',
   },
   {
+    id: 'sunny-market',
+    title: 'السوق الشعبي المبهج',
+    unit: 1,
+    unitOrder: 3,
+    stage: 1,
+    stageLabel: ACTIVITY_STAGES[1].title,
+    sceneDescription:
+      'في حَيٍّ قَديمٍ مُشمِسٍ، يَبتَسِمُ طِفلانِ وَهُما يَختارانِ الفَواكِهَ الطّازَجَةَ مِنْ بَسْطَةٍ مُلَوَّنةٍ تُضيئُها الفَوانيسُ المَعدَنيَّةُ وَتَزدانُ بالسَّلّاتِ الخَشَبيَّةِ وَالسَّجاجيدِ المَنسوجَةِ.',
+    promptQuestion:
+      'صِفْ حَيوِيَّةَ السّوقِ الشَّعْبِيِّ: ما الألوانُ وَالأصْنافُ الَّتي تَراها، وَكَيْفَ يَتَفاعَلُ الطِّفلانِ مَعَ البائِعَةِ؟',
+    helperWords: ['طازَجَةٌ', 'فَوانيسُ', 'تَبْتَسِمُ', 'سَلّاتٌ', 'مُلَوَّنَةٌ', 'بِفَرَحٍ'],
+    encouragingExamples: [
+      'في السّوقِ الشَّعْبِيِّ المُشْمِسِ، تَمتَلِئُ السَّلّاتُ بالبُرتُقالِ وَالتّينِ وَالرُّمّانِ...',
+      'يَتَحَدَّثُ الطِّفلانِ مَعَ البائِعَةِ اللَّطيفَةِ بَيْنَما تَتَدَلّى الفَوانيسُ المُلَوَّنَةُ فَوْقَهُما...',
+    ],
+    vocabularyHint: 'اِجْمَعْ في وَصفِكَ بَيْنَ الألوانِ الزّاهِيَةِ وَمَلامِحِ الفَرَحِ عَلى الوُجوهِ.',
+    imageAlt: 'سوق شعبي مشمس مليء بسلال الفواكه الملونة والفوانيس وطفلان يشتريان بابتسامة',
+  },
+  {
     id: 'lost-kite',
     title: 'الطائرة الورقية الضائعة',
+    unit: 1,
+    unitOrder: 4,
     stage: 2,
     stageLabel: ACTIVITY_STAGES[2].title,
     sceneDescription:
@@ -73,6 +122,8 @@ export const SCENES_LIBRARY: SceneActivity[] = [
   {
     id: 'rainy-rescue',
     title: 'مظلة تحت المطر',
+    unit: 1,
+    unitOrder: 5,
     stage: 2,
     stageLabel: ACTIVITY_STAGES[2].title,
     sceneDescription:
@@ -87,9 +138,51 @@ export const SCENES_LIBRARY: SceneActivity[] = [
     vocabularyHint: 'ارْبِطْ بَيْنَ السَّبَبِ (المَطَرُ والبَرْدُ) والنَّتيجَةِ (الحِمايَةُ والدِّفءُ).',
     imageAlt: 'طفلة تحمي كلباً صغيراً بمظلة صفراء تحت المطر ثم تعتني به',
   },
+
+  // ==================== الوحدة 2: التطوير (5 دروس) ====================
+  {
+    id: 'mountain-camp',
+    title: 'مغامرة المخيم الجبلي',
+    unit: 2,
+    unitOrder: 1,
+    stage: 2,
+    stageLabel: ACTIVITY_STAGES[2].title,
+    sceneDescription:
+      'في مَرجٍ جَبَلِيٍّ أَخضَرَ عِنْدَ الغُروبِ، يَنصِبُ طِفلانِ خَيمَةً بُرتُقاليَّةً وَسْطَ أَشجارِ الصَّنَوْبَرِ، وَبِجانِبِهِما حَقيبَةُ رِحلاتٍ وَمِنظارٌ لِاستِكشافِ القِمَمِ البَعيدَةِ.',
+    promptQuestion:
+      'سَرِّدْ مَراحِلَ التَّخييمِ في الجَبَلِ بِتَسَلسُلٍ زَمَنِيٍّ واضِحٍ، وَاذْكُرْ تَعاوُنَ الصَّديقَيْنِ قَبلَ حُلولِ اللَّيلِ.',
+    helperWords: ['أَوَّلاً', 'تَعاوَنا', 'ثُمَّ', 'مِنْظارٌ', 'قَبْلَ الغُروبِ', 'أَخيراً'],
+    encouragingExamples: [
+      'أَوَّلاً وَصَلَ الصَّديقانِ إِلى المَرْجِ الأَخضَرِ، ثُمَّ تَعاوَنا في شَدِّ حِبالِ الخَيْمَةِ...',
+      'قَبْلَ الغُروبِ، تَفَقَّدا المِنظارَ وَأَعدّا الحَقيبَةَ، وَأَخيراً جَلَسا يَنتَظِرانِ النُّجومَ...',
+    ],
+    vocabularyHint: 'رَتِّبِ الأَحداثَ مِنَ الوُصولِ إِلى تَجهيزِ الخَيْمَةِ ثُمَّ مَشهَدِ الغُروبِ.',
+    imageAlt: 'طفلان ينصبان خيمة برتقالية في مخيم جبلي أخضر وقت الغروب',
+  },
+  {
+    id: 'bicycle-race',
+    title: 'سباق الدراجات في الحي',
+    unit: 2,
+    unitOrder: 2,
+    stage: 2,
+    stageLabel: ACTIVITY_STAGES[2].title,
+    sceneDescription:
+      'يَنطَلِقُ ثَلاثَةُ أَصدِقاءَ بِدَرّاجاتِهِمُ المُلَوَّنَةِ في مَمَرِّ الحَديقَةِ المُزْهِرِ، وَتَتَوَقَّفُ إِحدى الصَّديقاتِ لِتُساعِدَ زَميلَها في تَثبيتِ جَرَسِ الدَّرّاجَةِ بِروحٍ رِياضيَّةٍ رائِعَةٍ.',
+    promptQuestion:
+      'صِفْ تَطَوُّرَ السِّباقِ وَمَوقِفَ المُساعَدَةِ بَيْنَ الأَصدِقاءِ، مُستَخدِماً رَوابِطَ الزَّمَنِ وَجُملَةَ حِوارٍ قَصيرَةٍ.',
+    helperWords: ['انْطَلَقوا', 'وَفَجْأَةً', 'تَوَقَّفَتْ', 'شَكَرَها', 'بِرُوحٍ رِياضِيَّةٍ', 'مَعاً'],
+    encouragingExamples: [
+      'انْطَلَقَ الأَصدِقاءُ في السِّباقِ بِحَماسٍ، وَفَجْأَةً لاحَظَتْ سارَةُ أَنَّ جَرَسَ دَرّاجَةِ صَديقِها قَدْ انْخَلَعَ...',
+      'تَوَقَّفَتْ لِتُساعِدَهُ وَقالَتْ: هَيّا نُكْمِلْ مَعاً! فَأَكمَلوا الطَّريقَ سُعَداءَ...',
+    ],
+    vocabularyHint: 'أَضِفْ جُملَةً حِواريَّةً قَصيرَةً تُظْهِرُ روحَ التَّعاوُنِ بَيْنَ الأَصدِقاءِ.',
+    imageAlt: 'ثلاثة أصدقاء يركبون دراجات ملونة في الحديقة ويتعاونون بإصلاح جرس الدراجة',
+  },
   {
     id: 'space-voyage',
     title: 'رحلة إلى الكوكب الأزرق',
+    unit: 2,
+    unitOrder: 3,
     stage: 3,
     stageLabel: ACTIVITY_STAGES[3].title,
     sceneDescription:
@@ -107,6 +200,8 @@ export const SCENES_LIBRARY: SceneActivity[] = [
   {
     id: 'secret-lantern',
     title: 'سرّ الفانوس المضيء',
+    unit: 2,
+    unitOrder: 4,
     stage: 3,
     stageLabel: ACTIVITY_STAGES[3].title,
     sceneDescription:
@@ -121,6 +216,25 @@ export const SCENES_LIBRARY: SceneActivity[] = [
     vocabularyHint: 'أَضِفْ شُعورَ الدَّهشَةِ وَحِواراً قَصيراً بَيْنَ الطِّفلَيْنِ داخِلَ القِصَّةِ.',
     imageAlt: 'طفلان يمسكان بفانوس ذهبي مضيء في مكتبة سحرية تكشف عن خريطة مضيئة',
   },
+  {
+    id: 'island-treasure',
+    title: 'كنز المكتبة العائمة',
+    unit: 2,
+    unitOrder: 5,
+    stage: 3,
+    stageLabel: ACTIVITY_STAGES[3].title,
+    sceneDescription:
+      'يَقِفُ مُستَكْشِفانِ صَغيرانِ عَلى جِسْرٍ خَشَبِيٍّ مُضاءٍ بالفَوانيسِ أَمامَ جَزيرَةٍ عائِمَةٍ فَوْقَ البَحْرِ الهادِئِ تَحتَضِنُ مَكتَبَةً سِحريَّةً تَتَطايَرُ حَوْلَها الكُتُبُ المَفْتوحَةُ وَالطُّيورُ عِنْدَ الشَّفَقِ.',
+    promptQuestion:
+      'التَّحَدّي الخِتاميُّ: أَلِّفْ قِصَّةً مُتَكامِلَةَ الأَرْكانِ (بِدايَةٌ، عُقْدَةٌ، حِوارٌ، وَنِهايَةٌ) عَنِ الكَنْزِ الَّذي اكْتَشَفَهُ الصَّغيرانِ في الجَزيرَةِ.',
+    helperWords: ['اِنْبَهَرا', 'جِسْرٌ', 'سِرُّ الجَزيرَةِ', 'تَساءَلا', 'عَزَما', 'أَدْرَكا أَنَّ'],
+    encouragingExamples: [
+      'عِندَ الشَّفَقِ، وَصَلَ المُستَكْشِفانِ إِلى الجِسْرِ الخَشَبِيِّ فَانْبَهَرا بالجَزيرَةِ المُضيئَةِ...',
+      'قالَتِ الأُختُ: ما سِرُّ هَذِهِ الكُتُبِ الطّائِرَةِ؟ وَفي النِّهايَةِ أَدْرَكا أَنَّ العِلْمَ هُوَ الكَنْزُ الحَقيقيُّ...',
+    ],
+    vocabularyHint: 'اِجْمَعْ كُلَّ ما تَعَلَّمْتَهُ: وَصفاً غَنِيّاً، رَوابِطَ زَمَنٍ، حِواراً، وَخاتِمَةً مُمَيَّزَةً.',
+    imageAlt: 'طفلان على جسر خشبي ينظران إلى جزيرة مكتبة عائمة مضيئة بالفوانيس والكتب الطائرة',
+  },
 ];
 
 export function getSceneById(sceneId: string): SceneActivity | undefined {
@@ -129,4 +243,8 @@ export function getSceneById(sceneId: string): SceneActivity | undefined {
 
 export function getScenesByStage(stage: ActivityStage): SceneActivity[] {
   return SCENES_LIBRARY.filter((scene) => scene.stage === stage);
+}
+
+export function getScenesByUnit(unit: AdventureUnitId): SceneActivity[] {
+  return SCENES_LIBRARY.filter((scene) => scene.unit === unit);
 }

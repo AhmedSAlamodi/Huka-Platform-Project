@@ -142,26 +142,32 @@ export function PracticeView({
     { id: 3, label: '3. استلم التشجيع والخطوة التالية', icon: Sparkles },
   ];
 
+  const unitTitle = scene.unit === 1 ? 'الوحدة 1: التأسيس' : 'الوحدة 2: التطوير';
+
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
-      {/* Top Navigation & Stage Context */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 animate-huka-enter">
+      {/* Top Navigation & Unit/Lesson Context */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => {
             if (isListening) stopListening();
             onBackToLibrary();
           }}
-          className="inline-flex items-center gap-2 text-sm font-bold text-[#475569] hover:text-[#182230] transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/90 hover:bg-white border border-[#E7E2D8] hover:border-[#0284C7] text-xs sm:text-sm font-bold text-[#182230] shadow-xs transition-all cursor-pointer"
         >
-          <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          <span>العودة إلى المشاهد</span>
+          <ArrowRight className="w-4 h-4 text-[#0284C7]" aria-hidden="true" />
+          <span>العودة إلى خارطة المغامرة</span>
         </button>
 
-        <div className="text-xs sm:text-sm font-semibold text-[#475569]">
-          <span>المرحلة {scene.stage}</span>
-          <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
-          <span className="text-[#182230] font-bold">{scene.stageLabel}</span>
+        <div className="inline-flex flex-wrap items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white/90 border border-[#E7E2D8] text-xs sm:text-sm font-bold text-[#475569]">
+          <span className={scene.unit === 1 ? 'text-[#0284C7]' : 'text-[#EA580C]'}>
+            {unitTitle}
+          </span>
+          <span className="text-slate-300" aria-hidden="true">·</span>
+          <span>الدرس {scene.unitOrder} من 5</span>
+          <span className="text-slate-300" aria-hidden="true">·</span>
+          <span className="text-[#182230]">{scene.stageLabel}</span>
         </div>
       </div>
 

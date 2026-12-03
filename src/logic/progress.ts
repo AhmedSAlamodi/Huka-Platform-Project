@@ -4,7 +4,9 @@ import type {
   AttemptComparison,
   ChildAttempt,
   ChildProfile,
+  LessonNodeStatus,
   ProgressSummary,
+  SceneActivity,
 } from '../types/huka.ts';
 
 export function computeAchievements(attempts: ChildAttempt[]): AchievementBadge[] {
@@ -273,3 +275,118 @@ export function compareSameSceneFirstAndLast(
     summaryText: `${summaryParts.join('، ')}.`,
   };
 }
+
+export interface AdventureLessonNode {
+  scene: SceneActivity;
+  globalIndex: number;
+  unitOrder: number;
+  isCompleted: boolean;
+  isUnlocked: boolean;
+  status: LessonNodeStatus;
+}
+
+export interface AdventureMapProgress {
+  nodes: AdventureLessonNode[];
+  unit1Nodes: AdventureLessonNode[];
+  unit2Nodes: AdventureLessonNode[];
+  completedCount: number;
+  totalCount: number;
+  unit1CompletedCount: number;
+  unit2CompletedCount: number;
+  isUnit1Complete: boolean;
+  isUnit2Unlocked: boolean;
+  currentLessonScene: SceneActivity;
+}
+
+/**
+ * Computes strict sequential unlock state across 2 units x 5 lessons (10 total):
+ * - Unit 1 Lesson 1 starts unlocked.
+ * - Any subsequent lesson unlocks ONLY after all preceding lessons in order are completed.
+ * - Unit 2 remains completely locked until all 5 lessons of Unit 1 are completed.
+ */
+export function computeAdventureMapProgress(
+  scenes: SceneActivity[],
+  completedSceneIds: string[],
+): AdventureMapProgress {
+  const completedSet = new Set(completedSceneIds);
+  let allPreviousCompleted = true;
+
+  const nodes: AdventureLessonNode[] = scenes.map((scene, index) => {
+    const isCompleted = completedSet.has(scene.id);
+    const isUnlocked = index === 0 ? true : allPreviousCompleted;
+
+    const status: LessonNodeStatus = !isUnlocked
+      ? 'locked'
+      : isCompleted
+        ? 'completed'
+        : 'current';
+
+    if (!isCompleted) {
+      allPreviousCompleted = false;
+    }
+
+    return {
+      scene,
+      globalIndex: index,
+      unitOrder: scene.unitOrder,
+      isCompleted,
+      isUnlocked,
+      status,
+    };
+  });
+
+  const unit1Nodes = nodes.filter((n) => n.scene.unit === 1);
+  const unit2Nodes = nodes.filter((n) => n.scene.unit === 2);
+
+  const unit1CompletedCount = unit1Nodes.filter((n) => n.isCompleted).length;
+  const unit2CompletedCount = unit2Nodes.filter((n) => n.isCompleted).length;
+  const isUnit1Complete =
+    unit1Nodes.length > 0 && unit1Nodes.every((n) => n.isCompleted);
+  const isUnit2Unlocked = isUnit1Complete;
+
+  const currentNode =
+    nodes.find((n) => n.status === 'current') ?? nodes[nodes.length - 1];
+
+  return {
+    nodes,
+    unit1Nodes,
+    unit2Nodes,
+    completedCount: nodes.filter((n) => n.isCompleted).length,
+    totalCount: nodes.length,
+    unit1CompletedCount,
+    unit2CompletedCount,
+    isUnit1Complete,
+    isUnit2Unlocked,
+    currentLessonScene: currentNode.scene,
+  };
+}
+
+export function isSceneUnlocked(
+  scenes: SceneActivity[],
+  sceneId: string,
+  completedSceneIds: string[],
+): boolean {
+  const progress = computeAdventureMapProgress(scenes, completedSceneIds);
+  return Boolean(progress.nodes.find((n) => n.scene.id === sceneId)?.isUnlocked);
+}
+
+export function getNextUnlockedSceneAfter(
+  scenes: SceneActivity[],
+  currentSceneId: string,
+  completedSceneIds: string[],
+): SceneActivity | undefined {
+  const progress = computeAdventureMapProgress(scenes, completedSceneIds);
+  const currentIdx = progress.nodes.findIndex((n) => n.scene.id === currentSceneId);
+  if (currentIdx >= 0 && currentIdx + 1 < progress.nodes.length) {
+    const nextNode = progress.nodes[currentIdx + 1];
+    if (nextNode.isUnlocked) {
+      return nextNode.scene;
+    }
+  }
+  const activeCurrent = progress.nodes.find((n) => n.status === 'current');
+  if (activeCurrent && activeCurrent.scene.id !== currentSceneId) {
+    return activeCurrent.scene;
+  }
+  return undefined;
+}
+

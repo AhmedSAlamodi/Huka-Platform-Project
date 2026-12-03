@@ -5,10 +5,14 @@ import type { SceneActivity } from '../types/huka.ts';
 const SCENE_IMAGE_PATHS: Record<string, string> = {
   'garden-day': '/src/assets/images/scene_garden_day_1796146208275.jpg',
   'grandma-kitchen': '/src/assets/images/scene_grandma_kitchen_1796146209092.jpg',
+  'sunny-market': '/src/assets/images/scene_sunny_market_1796283419154.jpg',
   'lost-kite': '/src/assets/images/scene_lost_kite_1796146211277.jpg',
   'rainy-rescue': '/src/assets/images/scene_rainy_rescue_1796146210588.jpg',
+  'mountain-camp': '/src/assets/images/scene_mountain_camp_1796283419662.jpg',
+  'bicycle-race': '/src/assets/images/scene_bicycle_race_1796283420050.jpg',
   'space-voyage': '/src/assets/images/scene_space_voyage_1796146210666.jpg',
   'secret-lantern': '/src/assets/images/scene_secret_lantern_1796146210757.jpg',
+  'island-treasure': '/src/assets/images/scene_island_treasure_1796283420470.jpg',
 };
 
 interface SceneArtworkProps {

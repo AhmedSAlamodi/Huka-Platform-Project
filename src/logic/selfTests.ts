@@ -5,6 +5,7 @@ import {
   buildProgressSummary,
   compareFirstAndLastAttempts,
   compareSameSceneFirstAndLast,
+  computeAdventureMapProgress,
 } from './progress.ts';
 import { formatSixPartPrompt } from './promptBuilder.ts';
 import {
@@ -94,25 +95,23 @@ export function runLogicSelfTests(): SelfTestCaseResult[] {
     details: `عدد الكلمات: ${tooLongRes.wordCount} | الكود: ${tooLongRes.code}`,
   });
 
-  // 7. 6 scenes distributed evenly across 3 stages + garden-day
-  const stage1 = SCENES_LIBRARY.filter((s) => s.stage === 1).length;
-  const stage2 = SCENES_LIBRARY.filter((s) => s.stage === 2).length;
-  const stage3 = SCENES_LIBRARY.filter((s) => s.stage === 3).length;
+  // 7. 10 lessons across 2 units (5 each) + garden-day
+  const unit1Count = SCENES_LIBRARY.filter((s) => s.unit === 1).length;
+  const unit2Count = SCENES_LIBRARY.filter((s) => s.unit === 2).length;
   const gardenScene = getSceneById('garden-day');
   const helperWordsValid = SCENES_LIBRARY.every(
     (s) => s.helperWords.length >= 5 && s.helperWords.length <= 6,
   );
   results.push({
     id: 'scenes-library',
-    name: 'مكتبة المشاهد الستة المتدرجة (مشهدان لكل مرحلة + كلمات مساعدة)',
+    name: 'خارطة المغامرة (وحدتان × 5 دروس = 10 دروس متدرجة)',
     passed:
-      SCENES_LIBRARY.length === 6 &&
-      stage1 === 2 &&
-      stage2 === 2 &&
-      stage3 === 2 &&
+      SCENES_LIBRARY.length === 10 &&
+      unit1Count === 5 &&
+      unit2Count === 5 &&
       Boolean(gardenScene) &&
       helperWordsValid,
-    details: `الإجمالي: ${SCENES_LIBRARY.length} | المراحل: ${stage1}-${stage2}-${stage3} | يوم في الحديقة: ${gardenScene ? 'موجود' : 'مفقود'}`,
+    details: `الإجمالي: ${SCENES_LIBRARY.length} | الوحدة 1: ${unit1Count} دروس | الوحدة 2: ${unit2Count} دروس`,
   });
 
   // 8. Demo comparison (first vs last) & progress summary
@@ -188,6 +187,30 @@ export function runLogicSelfTests(): SelfTestCaseResult[] {
       sameSceneComparison.wordCountDelta === 12 &&
       sameSceneComparison.pointsDelta === 5,
     details: sameSceneComparison.summaryText,
+  });
+
+  // 11. Strict sequential adventure map unlock
+  const initialMap = computeAdventureMapProgress(SCENES_LIBRARY, []);
+  const afterUnit1Partial = computeAdventureMapProgress(SCENES_LIBRARY, [
+    SCENES_LIBRARY[0].id,
+    SCENES_LIBRARY[1].id,
+  ]);
+  const unit1AllIds = SCENES_LIBRARY.slice(0, 5).map((s) => s.id);
+  const afterUnit1Complete = computeAdventureMapProgress(SCENES_LIBRARY, unit1AllIds);
+  results.push({
+    id: 'sequential-unlock',
+    name: 'القفل التسلسلي الصارم (فتح الدرس التالي والوحدة 2 بعد إتمام الوحدة 1)',
+    passed:
+      initialMap.nodes[0].isUnlocked &&
+      !initialMap.nodes[1].isUnlocked &&
+      !initialMap.isUnit2Unlocked &&
+      afterUnit1Partial.nodes[2].isUnlocked &&
+      !afterUnit1Partial.nodes[3].isUnlocked &&
+      !afterUnit1Partial.isUnit2Unlocked &&
+      afterUnit1Complete.isUnit2Unlocked &&
+      afterUnit1Complete.nodes[5].isUnlocked &&
+      !afterUnit1Complete.nodes[6].isUnlocked,
+    details: `البداية: الدرس 1 مفتوح (${initialMap.nodes[0].isUnlocked}) والدرس 2 مقفل (${!initialMap.nodes[1].isUnlocked}) | الوحدة 2 تفتح بعد 5 دروس (${afterUnit1Complete.isUnit2Unlocked})`,
   });
 
   return results;

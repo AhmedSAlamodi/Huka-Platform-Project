@@ -5,46 +5,56 @@ import {
   Compass,
   Edit3,
   Info,
-  LayoutGrid,
   Lightbulb,
+  Map,
   Sparkles,
+  Trophy,
 } from 'lucide-react';
-import { getSceneById } from '../data/scenes.ts';
+import { SCENES_LIBRARY } from '../data/scenes.ts';
+import { getNextUnlockedSceneAfter } from '../logic/progress.ts';
 import type { ChildAttempt, SceneActivity } from '../types/huka.ts';
 import { SceneArtwork } from './SceneArtwork.tsx';
 
 interface FeedbackViewProps {
   attempt: ChildAttempt;
   childName: string;
+  completedSceneIds: string[];
   onImproveAttempt: () => void;
   onOpenNextScene: (scene: SceneActivity) => void;
-  onBackToLibrary: () => void;
+  onBackToMap: () => void;
   onOpenParentDashboard: () => void;
 }
 
 export function FeedbackView({
   attempt,
   childName,
+  completedSceneIds,
   onImproveAttempt,
   onOpenNextScene,
-  onBackToLibrary,
+  onBackToMap,
   onOpenParentDashboard,
 }: FeedbackViewProps) {
   const { analysis } = attempt;
-  const nextId = analysis.nextActivityId ?? analysis.nextSuggestedSceneId;
-  const recommendedScene = nextId ? getSceneById(nextId) : undefined;
+  const nextUnlockedScene = getNextUnlockedSceneAfter(
+    SCENES_LIBRARY,
+    attempt.sceneId,
+    completedSceneIds,
+  );
+  const allLessonsCompleted = completedSceneIds.length >= SCENES_LIBRARY.length;
+  const justUnlockedUnit2 =
+    nextUnlockedScene?.unit === 2 && nextUnlockedScene?.unitOrder === 1;
   const points = analysis.earnedPoints ?? attempt.pointsEarned;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6 animate-huka-enter">
       {/* Main Feedback Card */}
-      <section className="bg-white border border-[#E7E2D8] rounded-3xl p-6 sm:p-8 shadow-[0_8px_28px_rgba(24,34,48,0.04)] space-y-6">
+      <section className="bg-white/95 backdrop-blur-sm border border-[#E7E2D8] rounded-3xl p-6 sm:p-8 shadow-[0_8px_28px_rgba(24,34,48,0.05)] space-y-6">
         {/* Header: Praise & Points */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#F3EFE6] pb-5">
           <div className="space-y-1.5">
             <p className="text-sm font-bold text-[#059669] inline-flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-              <span>أحسنت يا {childName}، تم حفظ محاولتك</span>
+              <span>أحسنت يا {childName}، تم حفظ محاولتك وفتح خطوتك التالية</span>
             </p>
             <h1 className="font-secondary text-2xl sm:text-3xl font-bold text-[#182230] text-balance">
               {analysis.clarityRating || analysis.ideaClarity}
@@ -107,36 +117,54 @@ export function FeedbackView({
           </div>
         </div>
 
-        {/* Interactive Next Activity Card */}
-        {recommendedScene && (
-          <div className="rounded-2xl bg-[#EFF8FF]/70 border border-[#BAE6FD] p-4 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
+        {/* Sequential Next Lesson Unlocked Card */}
+        {nextUnlockedScene ? (
+          <div className="rounded-2xl bg-[#EFF8FF]/80 border border-[#BAE6FD] p-4 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
             <div className="w-full sm:w-32 aspect-[4/3] rounded-xl overflow-hidden bg-[#F3EFE6] shrink-0">
-              <SceneArtwork scene={recommendedScene} />
+              <SceneArtwork scene={nextUnlockedScene} />
             </div>
 
             <div className="flex-1 space-y-1.5 min-w-0">
               <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0284C7]">
                 <Compass className="w-4 h-4" aria-hidden="true" />
-                <span>النشاط التالي المقترح لك</span>
+                <span>
+                  {justUnlockedUnit2
+                    ? 'رائع! فتحت الآن الوحدة 2: التطوير — الدرس 1'
+                    : `الدرس التالي المفتوح لك · الوحدة ${nextUnlockedScene.unit} (الدرس ${nextUnlockedScene.unitOrder})`}
+                </span>
               </div>
               <h2 className="font-secondary text-lg sm:text-xl font-bold text-[#182230]">
-                {recommendedScene.title}
+                {nextUnlockedScene.title}
               </h2>
               <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
-                {analysis.nextActivityReason || analysis.nextSuggestedActivity}
+                {analysis.nextActivityReason || nextUnlockedScene.promptQuestion}
               </p>
             </div>
 
             <button
               type="button"
-              onClick={() => onOpenNextScene(recommendedScene)}
+              onClick={() => onOpenNextScene(nextUnlockedScene)}
               className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white font-bold text-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <span>ابدأ النشاط التالي</span>
+              <span>ابدأ الدرس التالي</span>
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
-        )}
+        ) : allLessonsCompleted ? (
+          <div className="rounded-2xl bg-[#ECFDF5] border border-emerald-200 p-5 flex items-center gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-[#059669] text-white flex items-center justify-center shrink-0">
+              <Trophy className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <h2 className="font-secondary text-lg font-bold text-[#065F46]">
+                بطل الحكايات! أتممت جميع دروس الوحدتين بنجاح
+              </h2>
+              <p className="text-xs sm:text-sm text-[#047857]">
+                أكملت 10 دروس كاملة بين التأسيس والتطوير. يمكنك العودة إلى خارطة المغامرة أو تحسين أي قصة تحبها!
+              </p>
+            </div>
+          </div>
+        ) : null}
 
         {/* Secondary Actions */}
         <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-[#F3EFE6]">
@@ -152,11 +180,11 @@ export function FeedbackView({
 
             <button
               type="button"
-              onClick={onBackToLibrary}
+              onClick={onBackToMap}
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#E7E2D8] bg-[#FAF8F4] hover:bg-[#F3EFE6] text-[#182230] font-bold text-sm transition-colors cursor-pointer"
             >
-              <LayoutGrid className="w-4 h-4" aria-hidden="true" />
-              <span>كل المشاهد</span>
+              <Map className="w-4 h-4" aria-hidden="true" />
+              <span>خارطة المغامرة</span>
             </button>
           </div>
 

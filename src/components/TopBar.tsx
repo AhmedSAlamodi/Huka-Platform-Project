@@ -3,7 +3,14 @@ import type { ChildProfile } from '../types/huka.ts';
 import { HukaLogo } from './HukaLogo.tsx';
 import { PWAInstallHeaderButton } from './PWAEngagementBanner.tsx';
 
-export type HukaScreen = 'onboarding' | 'library' | 'practice' | 'feedback' | 'parent' | 'tester';
+export type HukaScreen =
+  | 'welcome'
+  | 'profile'
+  | 'map'
+  | 'practice'
+  | 'feedback'
+  | 'parent'
+  | 'tester';
 
 interface TopBarProps {
   currentScreen: HukaScreen;
@@ -24,12 +31,12 @@ export function TopBar({
 }: TopBarProps) {
   return (
     <header className="sticky top-0 z-30 bg-[#FAF8F4]/80 backdrop-blur-md border-b border-[#E7E2D8]/85">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-8">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-8">
         {/* Zone 1: Typographic wordmark + quiet unboxed child progress */}
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
-            onClick={() => onNavigate('onboarding')}
+            onClick={() => onNavigate('welcome')}
             className="flex items-center text-[#182230] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
           >
             <HukaLogo size="md" />
@@ -51,12 +58,12 @@ export function TopBar({
         </div>
 
         {/* Zone 2: Clean single-line navigation links */}
-        <nav className="flex items-center gap-4 sm:gap-7 text-xs sm:text-sm font-bold">
+        <nav className="flex items-center gap-2.5 sm:gap-7 text-xs sm:text-sm font-bold">
           <button
             type="button"
-            onClick={() => onNavigate('onboarding')}
+            onClick={() => onNavigate('welcome')}
             className={`py-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
-              currentScreen === 'onboarding'
+              currentScreen === 'welcome' || currentScreen === 'profile'
                 ? 'border-[#0284C7] text-[#0284C7]'
                 : 'border-transparent text-slate-600 hover:text-[#182230]'
             }`}
@@ -65,14 +72,14 @@ export function TopBar({
           </button>
           <button
             type="button"
-            onClick={() => onNavigate('library')}
+            onClick={() => onNavigate('map')}
             className={`py-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
-              currentScreen === 'library' || currentScreen === 'practice' || currentScreen === 'feedback'
+              currentScreen === 'map' || currentScreen === 'practice' || currentScreen === 'feedback'
                 ? 'border-[#0284C7] text-[#0284C7]'
                 : 'border-transparent text-slate-600 hover:text-[#182230]'
             }`}
           >
-            المشاهد
+            خارطة المغامرة
           </button>
           <button
             type="button"
