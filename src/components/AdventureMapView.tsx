@@ -720,7 +720,7 @@ export function AdventureMapView({
                 التقدّم العام: {mapProgress.completedCount} من {mapProgress.totalCount} دروس
               </span>
               <span aria-hidden="true" className="text-slate-300">·</span>
-              <span>التقدّم بالتسلسل درساً بعد درس</span>
+              <span>تفتح الدروس درساً بعد درس</span>
             </div>
           </div>
 

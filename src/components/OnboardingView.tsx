@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Compass, Mic, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Compass, Mic } from 'lucide-react';
 import { validateChildAge, validateChildName } from '../logic/validation.ts';
 import type { ChildProfile } from '../types/huka.ts';
 import { HukaLogo } from './HukaLogo.tsx';
@@ -10,19 +10,19 @@ const PLATFORM_PILLARS = [
   {
     number: '01',
     title: 'تأمّل المشهد',
-    detail: 'صور قصصية ممتعة تثير الفضول والملاحظة.',
+    detail: 'صور جميلة ومشاهد ممتعة تفتح خيالك للحكاية.',
     icon: BookOpen,
   },
   {
     number: '02',
-    title: 'اكتب أو تحدّث',
-    detail: 'عبّر بكلماتك أو بصوتك بحرية مع كلمات مساعدة.',
+    title: 'اكتب أو احكِ بصوتك',
+    detail: 'عبّر بكلماتك أو بصوتك بحرية مع كلمات تساعدك على البداية.',
     icon: Mic,
   },
   {
     number: '03',
-    title: 'ارتقِ في الخارطة',
-    detail: 'توجيه ذكي يفتح لك مراحل المغامرة درساً بعد درس.',
+    title: 'تقدّم في الخارطة',
+    detail: 'توجيه لطيف يشجّعك ويفتح لك مراحل جديدة خطوة بخطوة.',
     icon: Compass,
   },
 ];
@@ -43,10 +43,10 @@ export function WelcomeView({ onEnter }: WelcomeViewProps) {
 
           <div className="space-y-3 max-w-2xl">
             <h1 className="font-secondary text-2xl sm:text-4xl font-bold text-[#182230] text-balance leading-snug">
-              من صورة جميلة إلى حكاية ترويها بثقة وإبداع
+              من صورة جميلة إلى حكاية تحكيها بثقة وإبداع!
             </h1>
             <p className="text-sm sm:text-base text-[#475569] leading-relaxed">
-              مساحة تفاعلية مشجّعة للأطفال من <strong>8 إلى 12 سنة</strong> لتنمية مهارات الوصف، ترتيب الأفكار، وتأليف القصص عبر خارطة مغامرات ممتعة.
+              أهلاً بك في عالم الحكايات! إذا كان عمرك بين <strong>8 و12 سنة</strong>، فهنا تتأمّل الصور، تكتب أفكارك أو تسجّلها بصوتك، وتنطلق في خارطة مغامرات ممتعة.
             </p>
           </div>
         </div>
@@ -113,12 +113,6 @@ export function ProfileSetupView({
   );
   const [errorMessage, setErrorMessage] = useState('');
 
-  function handleQuickFill() {
-    setName('ليان');
-    setAge(10);
-    setErrorMessage('');
-  }
-
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const nameCheck = validateChildName(name);
@@ -138,23 +132,14 @@ export function ProfileSetupView({
   return (
     <div className="max-w-xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
       <section className="bg-white/90 backdrop-blur-md border border-[#E7E2D8] rounded-3xl p-6 sm:p-8 shadow-[0_12px_36px_rgba(24,34,48,0.06)] space-y-6">
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center justify-start">
           <button
             type="button"
             onClick={onBack}
             className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#475569] hover:text-[#182230] cursor-pointer"
           >
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
-            <span>العودة للترحيب</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleQuickFill}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#BAE6FD] bg-[#EFF8FF] hover:bg-sky-100 text-[#0369A1] text-xs font-bold transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>تعبئة سريعة</span>
+            <span>العودة</span>
           </button>
         </div>
 
@@ -163,10 +148,10 @@ export function ProfileSetupView({
             <HukaLogo size="md" />
           </div>
           <h1 className="font-secondary text-2xl sm:text-3xl font-bold text-[#182230] pt-2">
-            عرّفنا على البطل أو البطلة
+            أهلاً بك! ما اسمك وكم عمرك؟
           </h1>
           <p className="text-sm text-[#475569]">
-            أدخل الاسم واختر العمر (8–12 سنة) لتبدأ رحلتك في خارطة المغامرة.
+            اكتب اسمك واختر عمرك لتبدأ مغامرتك في حُكا.
           </p>
         </div>
 
@@ -176,7 +161,7 @@ export function ProfileSetupView({
               htmlFor="child-name-input"
               className="block text-sm font-bold text-[#182230] mb-2"
             >
-              اسم الطفل
+              اسمك
             </label>
             <input
               id="child-name-input"
@@ -186,7 +171,7 @@ export function ProfileSetupView({
                 setName(e.target.value);
                 setErrorMessage('');
               }}
-              placeholder="مثال: ليان"
+              placeholder="اكتب اسمك هنا"
               autoFocus
               className="w-full rounded-2xl border border-slate-300 bg-[#FAF8F4] px-4 py-3.5 text-base text-[#182230] focus:outline-none focus:ring-2 focus:ring-[#0284C7] focus:border-[#0284C7]"
             />
@@ -194,12 +179,12 @@ export function ProfileSetupView({
 
           <div className="space-y-2.5">
             <span className="block text-sm font-bold text-[#182230]">
-              العمر (بالسنوات)
+              كم عمرك؟
             </span>
             <div
               className="grid grid-cols-5 gap-2.5"
               role="radiogroup"
-              aria-label="اختر عمر الطفل"
+              aria-label="اختر عمرك"
             >
               {VALID_AGES.map((ageOption) => {
                 const isSelected = age === ageOption;

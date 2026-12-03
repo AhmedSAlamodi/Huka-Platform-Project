@@ -138,8 +138,8 @@ export function PracticeView({
 
   const steps = [
     { id: 1, label: '1. تأمّل المشهد', icon: Eye },
-    { id: 2, label: '2. اكتب أو سجّل وصفك', icon: PenTool },
-    { id: 3, label: '3. استلم التشجيع والخطوة التالية', icon: Sparkles },
+    { id: 2, label: '2. اكتب أو سجّل قصتك', icon: PenTool },
+    { id: 3, label: '3. استلم التشجيع', icon: Sparkles },
   ];
 
   const unitTitle = scene.unit === 1 ? 'الوحدة 1: التأسيس' : 'الوحدة 2: التطوير';
@@ -244,7 +244,7 @@ export function PracticeView({
                   onClick={() => setShowExamples((prev) => !prev)}
                   className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#0284C7] hover:text-[#0369A1] cursor-pointer"
                 >
-                  <span>{showExamples ? 'إخفاء بدايات مقترحة' : 'تحتاج فكرة للبداية؟ شاهد أمثلة'}</span>
+                  <span>{showExamples ? 'إخفاء الأمثلة' : 'تحتاج فكرة للبداية؟ شاهد أمثلة'}</span>
                   {showExamples ? (
                     <ChevronUp className="w-4 h-4" aria-hidden="true" />
                   ) : (
@@ -310,7 +310,7 @@ export function PracticeView({
 
           {!isSpeechSupported && (
             <div className="rounded-2xl bg-[#FFFBEB] border border-amber-200 px-4 py-2.5 text-xs text-amber-900">
-              المتصفح الحالي لا يدعم التسجيل الصوتي؛ يمكنك كتابة إجابتك مباشرة في المربع بالأسفل.
+              التسجيل الصوتي غير متاح في هذا المتصفح؛ يمكنك كتابة قصتك مباشرة في المربع بالأسفل.
             </div>
           )}
 
@@ -323,7 +323,7 @@ export function PracticeView({
           {/* Helper Words */}
           <div className="space-y-2">
             <span className="block text-xs font-bold text-[#475569]">
-              كلمات مساعدة (اضغط لإضافتها إلى نصّك):
+              كلمات تساعدك (اضغط على أي كلمة لإضافتها):
             </span>
             <div className="flex flex-wrap gap-2">
               {scene.helperWords.map((word) => (
@@ -374,7 +374,7 @@ export function PracticeView({
                   {answerValidation.isValid ? (
                     <>
                       <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>جاهز للاستلام والتقييم</span>
+                      <span>جاهز للإرسال!</span>
                     </>
                   ) : (
                     <span>الهدف الأول: {MIN_ANSWER_WORDS} كلمات</span>
@@ -419,12 +419,12 @@ export function PracticeView({
               {isSubmitting ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
-                  <span>جاري قراءة إبداعك وتقييمه...</span>
+                  <span>نقرأ قصتك الآن...</span>
                 </>
               ) : (
                 <>
                   <Send className="w-5 h-5" aria-hidden="true" />
-                  <span>أرسل للتحليل والتشجيع</span>
+                  <span>أرسل قصتي</span>
                 </>
               )}
             </button>

@@ -1,4 +1,4 @@
-import { Award, FlaskConical, ShieldCheck } from 'lucide-react';
+import { Award, ShieldCheck } from 'lucide-react';
 import type { ChildProfile } from '../types/huka.ts';
 import { HukaLogo } from './HukaLogo.tsx';
 import { PWAInstallHeaderButton } from './PWAEngagementBanner.tsx';
@@ -9,8 +9,7 @@ export type HukaScreen =
   | 'map'
   | 'practice'
   | 'feedback'
-  | 'parent'
-  | 'tester';
+  | 'parent';
 
 interface TopBarProps {
   currentScreen: HukaScreen;
@@ -80,18 +79,6 @@ export function TopBar({
             }`}
           >
             خارطة المغامرة
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('tester')}
-            className={`py-1.5 inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
-              currentScreen === 'tester'
-                ? 'border-[#EA580C] text-[#EA580C]'
-                : 'border-transparent text-slate-600 hover:text-[#182230]'
-            }`}
-          >
-            <FlaskConical className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>اختبار الخادم</span>
           </button>
         </nav>
 

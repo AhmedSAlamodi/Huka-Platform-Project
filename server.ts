@@ -1092,6 +1092,15 @@ app.get('/api/attempts', async (_req, res) => {
     }
   });
 
+  // Guarantee /api/* requests never fall through to SPA HTML fallback
+  app.use('/api', (_req, res) => {
+    res.status(404).json({
+      ok: false,
+      errorCode: 'API_ROUTE_NOT_FOUND',
+      message: 'مسار الخادم المطلوب غير موجود.',
+    });
+  });
+
 async function startServer() {
   if (process.env.VERCEL === '1') {
     return;
@@ -1146,17 +1155,30 @@ export class ErrorOverlay extends HTMLElement {}
 `);
     });
 
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: {
-        middlewareMode: true,
-        allowedHosts: true,
-        hmr: false,
-        watch: null,
-      },
-      appType: 'spa',
+    const viteReadyPromise = import('vite').then(({ createServer: createViteServer }) =>
+      createViteServer({
+        server: {
+          middlewareMode: true,
+          allowedHosts: true,
+          hmr: false,
+          watch: null,
+        },
+        appType: 'spa',
+      }),
+    );
+
+    let viteMiddlewares: express.RequestHandler | null = null;
+    app.use(async (req, res, next) => {
+      try {
+        if (!viteMiddlewares) {
+          const vite = await viteReadyPromise;
+          viteMiddlewares = vite.middlewares;
+        }
+        viteMiddlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
     });
-    app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
     if (fs.existsSync(distPath)) {

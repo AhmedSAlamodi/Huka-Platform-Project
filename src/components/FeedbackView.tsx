@@ -54,7 +54,7 @@ export function FeedbackView({
           <div className="space-y-1.5">
             <p className="text-sm font-bold text-[#059669] inline-flex items-center gap-1.5">
               <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-              <span>أحسنت يا {childName}، تم حفظ محاولتك وفتح خطوتك التالية</span>
+              <span>أحسنت يا {childName}! حفظنا قصتك وفتحنا لك الخطوة التالية</span>
             </p>
             <h1 className="font-secondary text-2xl sm:text-3xl font-bold text-[#182230] text-balance">
               {analysis.clarityRating || analysis.ideaClarity}
@@ -81,7 +81,7 @@ export function FeedbackView({
           <div className="flex items-center gap-2.5 rounded-2xl bg-[#EFF8FF] border border-[#BAE6FD] px-4 py-3 text-xs sm:text-sm text-[#0369A1]">
             <Info className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>
-              <strong>تحليل محلي:</strong> تم حفظ محاولتك بنجاح ({analysis.fallbackReason ?? 'وضع المحاكاة'}).
+              <strong>تشجيع سريع:</strong> تم حفظ قصتك بنجاح وإعداد التقييم المبدئي لك.
             </span>
           </div>
         )}
@@ -91,7 +91,7 @@ export function FeedbackView({
           <div className="rounded-2xl bg-[#ECFDF5]/70 border border-emerald-200 p-5 space-y-2">
             <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#059669]">
               <Sparkles className="w-4 h-4" aria-hidden="true" />
-              <span>نقطة قوّتك في هذا النص</span>
+              <span>نقطة جميلة في كتابتك</span>
             </div>
             <p className="text-sm sm:text-base text-[#182230] leading-relaxed">
               {analysis.strengths || analysis.strengthsAndImprovement}
@@ -101,7 +101,7 @@ export function FeedbackView({
           <div className="rounded-2xl bg-[#FFFBEB]/80 border border-amber-200 p-5 space-y-2">
             <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#D97706]">
               <Lightbulb className="w-4 h-4" aria-hidden="true" />
-              <span>نصيحة ودّية للتطوير</span>
+              <span>فكرة لتطوير قصتك أكثر</span>
             </div>
             <p className="text-sm sm:text-base text-[#182230] leading-relaxed">
               {analysis.improvementTip || analysis.strengthsAndImprovement}
@@ -111,7 +111,7 @@ export function FeedbackView({
 
         {/* Saved Child Story */}
         <div className="space-y-2">
-          <div className="text-xs font-bold text-[#475569]">النص الذي كتبته:</div>
+          <div className="text-xs font-bold text-[#475569]">القصة التي كتبتها:</div>
           <div className="rounded-2xl bg-[#FAF8F4] border border-[#E7E2D8] p-4 sm:p-5 text-sm sm:text-base text-[#182230] leading-relaxed">
             {attempt.text}
           </div>
@@ -175,7 +175,7 @@ export function FeedbackView({
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0284C7] hover:bg-[#0369A1] text-white font-bold text-sm transition-colors cursor-pointer"
             >
               <Edit3 className="w-4 h-4" aria-hidden="true" />
-              <span>حسّن محاولتك</span>
+              <span>حسّن قصتك</span>
             </button>
 
             <button

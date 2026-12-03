@@ -5,12 +5,11 @@ import {
   CheckCircle2,
   Lock,
   RefreshCw,
-  RotateCcw,
   TrendingUp,
   Trophy,
   UserPlus,
 } from 'lucide-react';
-import { ACTIVITY_STAGES } from '../data/scenes.ts';
+import { ACTIVITY_STAGES, SCENES_LIBRARY } from '../data/scenes.ts';
 import {
   buildProgressSummary,
   compareSameSceneFirstAndLast,
@@ -21,7 +20,6 @@ interface ParentDashboardViewProps {
   appState: HukaAppState;
   isUnlocked: boolean;
   onUnlock: () => void;
-  onResetToDemo: () => void;
   onStartNewChild: () => void;
   onRefreshFromDatabase?: () => Promise<boolean>;
 }
@@ -44,7 +42,6 @@ export function ParentDashboardView({
   appState,
   isUnlocked,
   onUnlock,
-  onResetToDemo,
   onStartNewChild,
   onRefreshFromDatabase,
 }: ParentDashboardViewProps) {
@@ -131,9 +128,9 @@ export function ParentDashboardView({
             <Lock className="w-6 h-6" aria-hidden="true" />
           </div>
           <div>
-            <h1 className="font-secondary text-2xl font-bold text-[#182230]">لوحة ولي الأمر</h1>
-            <p className="text-xs sm:text-sm text-[#475569] mt-1">
-              أدخل رمز المتابعة (الرمز الافتراضي: <span className="font-bold text-[#0284C7] tabular-nums">1234</span>)
+            <h1 className="font-secondary text-2xl font-bold text-[#182230]">لوحة متابعة ولي الأمر</h1>
+            <p className="text-xs sm:text-sm text-[#475569] mt-1 leading-relaxed">
+              مساحة مخصّصة للوالدين لمراجعة تقدّم الطفل وقراءة محاولاته. أدخل رمز المرور (الافتراضي: <span className="font-bold text-[#0284C7] tabular-nums">1234</span>)
             </p>
           </div>
 
@@ -177,7 +174,9 @@ export function ParentDashboardView({
         <div className="space-y-1">
           <p className="text-xs font-bold text-[#0284C7]">متابعة ولي الأمر</p>
           <h1 className="font-secondary text-2xl sm:text-3xl font-bold text-[#182230]">
-            تقدّم {appState.child.name || 'الطفل'} ({appState.child.age} سنوات)
+            {appState.child.name
+              ? `تقدّم ${appState.child.name} (${appState.child.age} سنوات)`
+              : 'متابعة تقدّم الطفل'}
           </h1>
           <p className="text-sm text-[#475569]">
             <span>المرحلة الحالية: {ACTIVITY_STAGES[appState.child.currentStage].title}</span>
@@ -207,15 +206,7 @@ export function ParentDashboardView({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#E7E2D8] bg-white hover:bg-[#FAF8F4] text-[#182230] text-xs sm:text-sm font-bold transition-colors cursor-pointer"
           >
             <UserPlus className="w-4 h-4 text-[#0284C7]" aria-hidden="true" />
-            <span>طفل جديد</span>
-          </button>
-          <button
-            type="button"
-            onClick={onResetToDemo}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#E7E2D8] bg-white hover:bg-[#FFF7ED] text-[#182230] text-xs sm:text-sm font-bold transition-colors cursor-pointer"
-          >
-            <RotateCcw className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
-            <span>بيانات تجريبية</span>
+            <span>بدء رحلة طفل جديد</span>
           </button>
         </div>
       </div>
@@ -241,9 +232,9 @@ export function ParentDashboardView({
           </div>
         </div>
         <div className="bg-white border border-[#E7E2D8] rounded-2xl p-5">
-          <div className="text-xs font-semibold text-[#475569]">المشاهد المكتملة</div>
+          <div className="text-xs font-semibold text-[#475569]">الدروس المكتملة</div>
           <div className="text-2xl sm:text-3xl font-extrabold text-[#0284C7] mt-1 tabular-nums">
-            {summary.completedSceneIds.length} / 6
+            {summary.completedSceneIds.length} / {SCENES_LIBRARY.length}
           </div>
         </div>
         <div className="bg-white border border-[#E7E2D8] rounded-2xl p-5">
@@ -386,7 +377,7 @@ export function ParentDashboardView({
 
         {sortedAttemptsDesc.length === 0 ? (
           <div className="bg-white border border-[#E7E2D8] rounded-2xl p-6 text-center text-sm text-[#475569]">
-            لا توجد محاولات مسجلة حتى الآن.
+            لم تُسجّل أي محاولة بعد. ستظهر هنا قصص الطفل وتقييماته تلقائياً بمجرد إكماله أول درس في خارطة المغامرة.
           </div>
         ) : (
           <div className="space-y-3">

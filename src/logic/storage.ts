@@ -1,4 +1,3 @@
-import { createInitialDemoState } from '../data/demoData.ts';
 import type { ChildAttempt, ChildProfile, HukaAppState } from '../types/huka.ts';
 import { determineNextChildStage } from './progress.ts';
 
@@ -38,7 +37,11 @@ export function loadHukaState(): HukaAppState {
       return fresh;
     }
     const parsed = JSON.parse(raw) as Partial<HukaAppState>;
-    if (!parsed.child || !Array.isArray(parsed.attempts)) {
+    if (
+      !parsed.child ||
+      !Array.isArray(parsed.attempts) ||
+      parsed.child.id === 'child-demo-1'
+    ) {
       const fresh = createFreshChildState();
       saveHukaState(fresh);
       return fresh;
@@ -143,10 +146,4 @@ export function mergeRemoteAttemptsIntoState(
 
   saveHukaState(nextState);
   return nextState;
-}
-
-export function resetToDemoState(): HukaAppState {
-  const seeded = createInitialDemoState();
-  saveHukaState(seeded);
-  return seeded;
 }

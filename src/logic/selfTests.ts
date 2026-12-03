@@ -1,4 +1,3 @@
-import { createInitialDemoState } from '../data/demoData.ts';
 import { SCENES_LIBRARY, getSceneById } from '../data/scenes.ts';
 import { generateSafeFallbackAnalysis } from './fallback.ts';
 import {
@@ -14,12 +13,85 @@ import {
   validateChildAge,
   validateChildAnswer,
 } from './validation.ts';
+import type { ChildAttempt, ChildProfile } from '../types/huka.ts';
 
 export interface SelfTestCaseResult {
   id: string;
   name: string;
   passed: boolean;
   details: string;
+}
+
+function createUnitTestFixtures(): {
+  child: ChildProfile;
+  attempts: ChildAttempt[];
+} {
+  const firstText =
+    'يجلس طفلان تحت شجرة خضراء يقرآن قصة جميلة وبجانبهما عصفور وقط صغير.';
+  const lastText =
+    'في صباح مشمس كانت الطائرة الورقية الحمراء تحلق عالياً في السماء، ثم هبّت ريح خفيفة فجأة فعلقت بين أغصان الشجرة العالية. فكّر الطفلان سريعاً وتعاونا معاً حتى أحضرا سلّماً صغيراً وأنزلا الطائرة بسعادة.';
+
+  return {
+    child: {
+      id: 'child-test-fixture',
+      name: 'سارة',
+      age: 10,
+      currentStage: 2,
+      createdAt: '2026-11-24T09:00:00.000Z',
+    },
+    attempts: [
+      {
+        id: 'attempt-test-1',
+        sceneId: 'garden-day',
+        sceneTitle: 'يوم جميل في الحديقة',
+        stage: 1,
+        inputMethod: 'text',
+        text: firstText,
+        wordCount: countWords(firstText),
+        createdAt: '2026-11-24T09:15:00.000Z',
+        pointsEarned: 15,
+        analysis: {
+          clarityRating: 'وصف واضح لمشهد الحديقة',
+          strengths: 'ذكرتِ الشخصيات والألوان بوضوح.',
+          improvementTip: 'أضيفي تفاصيل عن الأصوات والمشاعر.',
+          nextActivityId: 'grandma-kitchen',
+          nextActivityReason: 'انتقلي للدرس التالي.',
+          earnedPoints: 15,
+          ideaClarity: 'وصف واضح لمشهد الحديقة',
+          strengthsAndImprovement: 'ذكرتِ الشخصيات والألوان بوضوح.',
+          nextSuggestedActivity: 'انتقلي للدرس التالي.',
+          nextSuggestedSceneId: 'grandma-kitchen',
+          pointsAwarded: 15,
+          usedFallback: false,
+        },
+      },
+      {
+        id: 'attempt-test-2',
+        sceneId: 'lost-kite',
+        sceneTitle: 'الطائرة الورقية الضائعة',
+        stage: 2,
+        inputMethod: 'voice',
+        text: lastText,
+        wordCount: countWords(lastText),
+        createdAt: '2026-11-29T16:30:00.000Z',
+        pointsEarned: 25,
+        analysis: {
+          clarityRating: 'سرد مترابط وواضح',
+          strengths: 'استخدمتِ أدوات الربط والتسلسل بدقة.',
+          improvementTip: 'أضيفي حواراً قصيراً بين الصديقين.',
+          nextActivityId: 'rainy-rescue',
+          nextActivityReason: 'أكملي الدرس الأخير في الوحدة الأولى.',
+          earnedPoints: 25,
+          ideaClarity: 'سرد مترابط وواضح',
+          strengthsAndImprovement: 'استخدمتِ أدوات الربط والتسلسل بدقة.',
+          nextSuggestedActivity: 'أكملي الدرس الأخير في الوحدة الأولى.',
+          nextSuggestedSceneId: 'rainy-rescue',
+          pointsAwarded: 25,
+          usedFallback: false,
+        },
+      },
+    ],
+  };
 }
 
 export function runLogicSelfTests(): SelfTestCaseResult[] {
@@ -114,12 +186,12 @@ export function runLogicSelfTests(): SelfTestCaseResult[] {
     details: `الإجمالي: ${SCENES_LIBRARY.length} | الوحدة 1: ${unit1Count} دروس | الوحدة 2: ${unit2Count} دروس`,
   });
 
-  // 8. Demo comparison (first vs last) & progress summary
-  const demoState = createInitialDemoState();
-  const comparison = compareFirstAndLastAttempts(demoState.attempts);
-  const summary = buildProgressSummary(demoState.child, demoState.attempts);
+  // 8. Comparison & progress summary
+  const fixture = createUnitTestFixtures();
+  const comparison = compareFirstAndLastAttempts(fixture.attempts);
+  const summary = buildProgressSummary(fixture.child, fixture.attempts);
   results.push({
-    id: 'demo-comparison',
+    id: 'progress-comparison',
     name: 'مقارنة المحاولة الأولى بالأخيرة وحساب النقاط والإنجازات',
     passed:
       comparison.hasComparison &&
@@ -127,19 +199,19 @@ export function runLogicSelfTests(): SelfTestCaseResult[] {
       comparison.pointsDelta > 0 &&
       summary.totalPoints === 40 &&
       summary.achievements.some((a) => a.unlocked),
-    details: `فرق الكلمات: +${comparison.wordCountDelta} | فرق النقاط: +${comparison.pointsDelta} | ${comparison.summaryText}`,
+    details: `فرق الكلمات: +${comparison.wordCountDelta} | فرق النقاط: +${comparison.pointsDelta}`,
   });
 
   // 9. 6-part prompt + Safe Fallback (<= 80 words)
   if (gardenScene) {
     const prompt = formatSixPartPrompt({
-      childName: 'ليان',
+      childName: 'سارة',
       childAge: 10,
       scene: gardenScene,
       answerText: validText,
     });
     const fallback = generateSafeFallbackAnalysis({
-      childName: 'ليان',
+      childName: 'سارة',
       scene: gardenScene,
       answerText: validText,
       reason: 'اختبار البديل الآمن',
@@ -161,12 +233,12 @@ export function runLogicSelfTests(): SelfTestCaseResult[] {
         Boolean(fallback.nextActivityReason) &&
         fallback.earnedPoints >= 15 &&
         fallbackTotalWords <= MAX_FEEDBACK_WORDS,
-      details: `كلمات البديل الآمن: ${fallbackTotalWords} كلمة (الحد الأقصى ${MAX_FEEDBACK_WORDS}) | النقاط: +${fallback.earnedPoints}`,
+      details: `كلمات البديل الآمن: ${fallbackTotalWords} كلمة (الحد الأقصى ${MAX_FEEDBACK_WORDS})`,
     });
   }
 
   // 10. Same-scene first vs last comparison
-  const baseAttempt = demoState.attempts[0];
+  const baseAttempt = fixture.attempts[0];
   const improvedAttempt = {
     ...baseAttempt,
     id: 'attempt-improved-test',
@@ -175,7 +247,7 @@ export function runLogicSelfTests(): SelfTestCaseResult[] {
     createdAt: '2026-11-30T10:00:00.000Z',
   };
   const sameSceneComparison = compareSameSceneFirstAndLast([
-    ...demoState.attempts,
+    ...fixture.attempts,
     improvedAttempt,
   ]);
   results.push({

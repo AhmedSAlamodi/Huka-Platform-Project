@@ -56,7 +56,7 @@ function InstallGuideModal({ isIOS, onClose }: InstallGuideModalProps) {
                 {isIOS ? 'تثبيت «حُكا» على آيفون وآيباد' : 'تثبيت تطبيق «حُكا» على جهازك'}
               </h3>
               <p className="text-xs text-slate-600">
-                وصول فوري من الشاشة الرئيسية وتجربة شبيهة بالتطبيق
+                وصول سريع وآمن لطفلك من الشاشة الرئيسية وتجربة شبيهة بالتطبيق
               </p>
             </div>
           </div>
@@ -171,10 +171,10 @@ export function PWAEngagementBanner() {
               <HukaLogo size="sm" className="shrink-0" />
               <div className="min-w-0">
                 <h2 className="text-sm sm:text-base font-bold text-[#182230] leading-snug">
-                  اجعل «حُكا» أقرب إليك كتطبيق على جهازك
+                  للوالدين: ثبّت «حُكا» كتطبيق على جهازك
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  ثبّت التطبيق للوصول السريع من الشاشة الرئيسية وفعّل الإشعارات لمتابعة رحلة السرد.
+                  أضف المنصة إلى الشاشة الرئيسية لسهولة وصول طفلك، وفعّل الإشعارات لمتابعة رحلته الإبداعية.
                 </p>
               </div>
             </div>

@@ -31,7 +31,7 @@ export function validateChildAge(ageInput: number | string): AgeValidationResult
     return {
       isValid: false,
       normalizedAge: null,
-      message: 'يرجى إدخال عمر صحيح بالأرقام بين 8 و12 عاماً.',
+      message: 'اختر عمرك بالأرقام بين 8 و12 سنة.',
     };
   }
 
@@ -39,7 +39,7 @@ export function validateChildAge(ageInput: number | string): AgeValidationResult
     return {
       isValid: false,
       normalizedAge: null,
-      message: `منصة حُكا مخصصة للأطفال من عمر ${MIN_CHILD_AGE} إلى ${MAX_CHILD_AGE} عاماً.`,
+      message: `منصة حُكا مخصصة للأعمار من ${MIN_CHILD_AGE} إلى ${MAX_CHILD_AGE} سنة.`,
     };
   }
 
@@ -60,14 +60,14 @@ export function validateChildName(nameInput: string): {
     return {
       isValid: false,
       normalizedName,
-      message: 'يرجى كتابة اسم أو لقب الطفل (حرفين على الأقل).',
+      message: 'اكتب اسمك أو لقبك المفضل (حرفان على الأقل).',
     };
   }
   if (normalizedName.length > 40) {
     return {
       isValid: false,
       normalizedName,
-      message: 'يرجى اختيار اسم أو لقب أقصر (بحد أقصى 40 حرفاً).',
+      message: 'اكتب اسماً أقصر من 40 حرفاً.',
     };
   }
   return {
@@ -85,7 +85,7 @@ export function validateChildAnswer(text: string): AnswerValidationResult {
       isValid: false,
       code: 'EMPTY',
       wordCount: 0,
-      message: 'الحقل فارغ! اكتب وصفك للصورة أو سجّل صوتك أولاً لنقرأ إبداعك.',
+      message: 'المربع فارغ! اكتب ما تراه في الصورة أو سجّل صوتك أولاً.',
     };
   }
 
@@ -94,7 +94,7 @@ export function validateChildAnswer(text: string): AnswerValidationResult {
       isValid: false,
       code: 'TOO_SHORT_UNDER_5',
       wordCount,
-      message: `بداية لطيفة (${wordCount} كلمات)! أضف تفاصيل من الصورة مثل الألوان والصفات والأفعال أو ماذا يحدث لتصل إلى ${MIN_ANSWER_WORDS} كلمات على الأقل.`,
+      message: `بداية لطيفة (${wordCount} كلمات)! أضف تفاصيل من الصورة مثل الألوان أو ما تفعله الشخصيات لتصل إلى ${MIN_ANSWER_WORDS} كلمات على الأقل.`,
     };
   }
 
@@ -104,7 +104,7 @@ export function validateChildAnswer(text: string): AnswerValidationResult {
       isValid: false,
       code: 'TOO_SHORT_UNDER_10',
       wordCount,
-      message: `أنت قريب جداً! كتبت ${wordCount} كلمات؛ أضف ${remaining} كلمات أخرى تصف فيها الألوان أو الصفات أو الأحداث لتصل إلى ${MIN_ANSWER_WORDS} كلمات.`,
+      message: `أنت قريب جداً! كتبت ${wordCount} كلمات؛ أضف ${remaining} كلمات أخرى عن الألوان أو الأحداث لتصل إلى ${MIN_ANSWER_WORDS} كلمات.`,
     };
   }
 
@@ -113,7 +113,7 @@ export function validateChildAnswer(text: string): AnswerValidationResult {
       isValid: false,
       code: 'TOO_LONG',
       wordCount,
-      message: `وصفك غني جداً (${wordCount} كلمة)! حاول تلخيصه ليبقى ضمن ${MAX_ANSWER_WORDS} كلمة كحد أقصى.`,
+      message: `قصتك جميلة وغنية جداً (${wordCount} كلمة)! حاول اختصارها لتبقى ضمن ${MAX_ANSWER_WORDS} كلمة.`,
     };
   }
 
@@ -121,7 +121,7 @@ export function validateChildAnswer(text: string): AnswerValidationResult {
     isValid: true,
     code: 'VALID',
     wordCount,
-    message: `ممتاز! إجابتك مكونة من ${wordCount} كلمة وجاهزة للتحليل.`,
+    message: `رائع! كتبت ${wordCount} كلمة وهي جاهزة للإرسال الآن.`,
   };
 }
 

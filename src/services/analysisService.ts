@@ -1,5 +1,4 @@
 import { getSceneById } from '../data/scenes.ts';
-import { generateSafeFallbackAnalysis } from '../logic/fallback.ts';
 import { appendAttemptToState } from '../logic/storage.ts';
 import { validateChildAge, validateChildAnswer, validateChildName } from '../logic/validation.ts';
 import type {
@@ -12,6 +11,35 @@ import type {
 } from '../types/huka.ts';
 
 const CLIENT_TIMEOUT_MS = 50000;
+const PROXY_WARMUP_RETRY_DELAYS_MS = [1500, 2500, 3500];
+
+function isHtmlPayload(contentType: string, rawText: string): boolean {
+  const lowerType = contentType.toLowerCase();
+  const trimmed = rawText.trimStart().toLowerCase();
+  return (
+    lowerType.includes('text/html') ||
+    trimmed.startsWith('<!doctype') ||
+    trimmed.startsWith('<html')
+  );
+}
+
+function waitWithSignal(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 export interface SubmitAttemptOutcome {
   ok: boolean;
@@ -27,9 +55,8 @@ export async function analyzeAndSaveAttempt(params: {
   sceneId: string;
   answerText: string;
   inputMethod: InputMethod;
-  simulateFailure?: boolean;
 }): Promise<SubmitAttemptOutcome> {
-  const { state, sceneId, answerText, inputMethod, simulateFailure = false } = params;
+  const { state, sceneId, answerText, inputMethod } = params;
 
   const nameCheck = validateChildName(state.child.name);
   if (!nameCheck.isValid) {
@@ -54,111 +81,119 @@ export async function analyzeAndSaveAttempt(params: {
   let analysis;
   let promptPreview: string | undefined;
 
-  if (simulateFailure) {
-    analysis = generateSafeFallbackAnalysis({
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS);
+
+  try {
+    const requestPayload: AnalyzeAttemptRequest = {
+      age: ageCheck.normalizedAge,
+      sceneId: scene.id,
+      sceneTitle: scene.title,
+      scenePrompt: scene.promptQuestion,
+      text: answerText.trim(),
       childName: nameCheck.normalizedName,
-      scene,
-      answerText: answerText.trim(),
-      reason: 'محاكاة انقطاع الاتصال بالذكاء الاصطناعي',
-    });
-  } else {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS);
+      inputMethod,
+    };
 
-    try {
-      const requestPayload: AnalyzeAttemptRequest = {
-        age: ageCheck.normalizedAge,
-        sceneId: scene.id,
-        sceneTitle: scene.title,
-        scenePrompt: scene.promptQuestion,
-        text: answerText.trim(),
-        childName: nameCheck.normalizedName,
-        inputMethod,
-      };
+    let response: Response | null = null;
+    let contentType = '';
+    let rawText = '';
 
-      const response = await fetch('/api/analyze', {
+    for (let attemptIdx = 0; attemptIdx <= PROXY_WARMUP_RETRY_DELAYS_MS.length; attemptIdx += 1) {
+      response = await fetch('/api/analyze', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
         signal: controller.signal,
         body: JSON.stringify(requestPayload),
       });
 
-      const contentType = response.headers.get('content-type') ?? '';
-      let payload: AnalyzeAttemptApiResponse | null = null;
-      let rawText = '';
-      try {
-        rawText = await response.text();
-        payload = rawText ? (JSON.parse(rawText) as AnalyzeAttemptApiResponse) : null;
-      } catch (parseError) {
-        console.error('[huka-client] Failed to parse JSON from /api/analyze', {
-          status: response.status,
-          contentType,
-          error: parseError instanceof Error ? parseError.message : String(parseError),
-          rawBodySnippet: rawText.slice(0, 400),
-        });
-        payload = null;
+      contentType = response.headers.get('content-type') ?? '';
+      rawText = await response.text();
+
+      const isTransientWarmupHtml = isHtmlPayload(contentType, rawText);
+      const isTransientGatewayStatus =
+        (response.status === 502 || response.status === 503 || response.status === 504) &&
+        !contentType.toLowerCase().includes('application/json');
+
+      if (!isTransientWarmupHtml && !isTransientGatewayStatus) {
+        break;
       }
 
-      const hasCompleteAnalysis =
-        Boolean(payload && payload.ok && payload.analysis) &&
-        Boolean(payload && payload.ok && payload.analysis.clarityRating?.trim()) &&
-        Boolean(payload && payload.ok && payload.analysis.strengths?.trim()) &&
-        Boolean(payload && payload.ok && payload.analysis.improvementTip?.trim()) &&
-        Boolean(payload && payload.ok && payload.analysis.nextActivityId?.trim()) &&
-        Boolean(
-          payload &&
-            payload.ok &&
-            Number.isFinite(payload.analysis.earnedPoints ?? payload.analysis.pointsAwarded),
-        );
-
-      if (response.ok && payload && payload.ok && hasCompleteAnalysis) {
-        analysis = payload.analysis;
-        promptPreview = payload.promptPreview;
-      } else {
-        const errorCode =
-          payload && !payload.ok
-            ? payload.errorCode
-            : response.ok
-              ? 'INCOMPLETE_RESPONSE'
-              : 'HTTP_ERROR';
-        const errorMessage =
-          payload && !payload.ok
-            ? payload.message
-            : `استجابة غير مكتملة من الخادم (HTTP ${response.status})`;
-
-        console.error('[huka-client] /api/analyze did not return a complete Gemini analysis:', {
-          status: response.status,
-          contentType,
-          errorCode,
-          message: errorMessage,
-          payload,
-          rawBodySnippet: payload ? undefined : rawText.slice(0, 400),
-        });
-
-        return {
-          ok: false,
-          errorCode,
-          validationError: errorMessage,
-        };
+      if (attemptIdx < PROXY_WARMUP_RETRY_DELAYS_MS.length) {
+        await waitWithSignal(PROXY_WARMUP_RETRY_DELAYS_MS[attemptIdx], controller.signal);
+        continue;
       }
-    } catch (error) {
-      const isAbort = error instanceof Error && error.name === 'AbortError';
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      console.error('[huka-client] Network/timeout failure calling /api/analyze:', {
-        isAbort,
-        message: errorMessage,
-      });
 
       return {
         ok: false,
-        errorCode: isAbort ? 'AI_TIMEOUT' : 'NETWORK_ERROR',
-        validationError: isAbort
-          ? 'انتهت مهلة انتظار الاستجابة من الخادم. يرجى المحاولة مرة أخرى.'
-          : 'تعذر الاتصال بالخادم عبر الشبكة. تحقق من الاتصال ثم أعد المحاولة.',
+        errorCode: 'SERVER_STARTING',
+        validationError:
+          'الخادم ما زال يجهّز الاتصال الآن، انتظر بضع ثوانٍ ثم اضغط «أرسل قصتي» مرة أخرى.',
       };
-    } finally {
-      clearTimeout(timer);
     }
+
+    if (!response) {
+      return {
+        ok: false,
+        errorCode: 'NETWORK_ERROR',
+        validationError: 'تعذر الاتصال بالخادم. يرجى المحاولة مرة أخرى.',
+      };
+    }
+
+    let payload: AnalyzeAttemptApiResponse | null = null;
+    try {
+      payload = rawText ? (JSON.parse(rawText) as AnalyzeAttemptApiResponse) : null;
+    } catch {
+      payload = null;
+    }
+
+    const hasCompleteAnalysis =
+      Boolean(payload && payload.ok && payload.analysis) &&
+      Boolean(payload && payload.ok && payload.analysis.clarityRating?.trim()) &&
+      Boolean(payload && payload.ok && payload.analysis.strengths?.trim()) &&
+      Boolean(payload && payload.ok && payload.analysis.improvementTip?.trim()) &&
+      Boolean(payload && payload.ok && payload.analysis.nextActivityId?.trim()) &&
+      Boolean(
+        payload &&
+          payload.ok &&
+          Number.isFinite(payload.analysis.earnedPoints ?? payload.analysis.pointsAwarded),
+      );
+
+    if (response.ok && payload && payload.ok && hasCompleteAnalysis) {
+      analysis = payload.analysis;
+      promptPreview = payload.promptPreview;
+    } else {
+      const errorCode =
+        payload && !payload.ok
+          ? payload.errorCode
+          : response.ok
+            ? 'INCOMPLETE_RESPONSE'
+            : 'HTTP_ERROR';
+      const errorMessage =
+        payload && !payload.ok
+          ? payload.message
+          : 'تعذر إكمال التحليل حالياً. انتظر لحظات ثم أعد المحاولة.';
+
+      return {
+        ok: false,
+        errorCode,
+        validationError: errorMessage,
+      };
+    }
+  } catch (error) {
+    const isAbort = error instanceof Error && error.name === 'AbortError';
+    return {
+      ok: false,
+      errorCode: isAbort ? 'AI_TIMEOUT' : 'NETWORK_ERROR',
+      validationError: isAbort
+        ? 'انتهت مهلة انتظار الاستجابة من الخادم. يرجى المحاولة مرة أخرى.'
+        : 'تعذر الاتصال بالخادم عبر الشبكة. تحقق من الاتصال ثم أعد المحاولة.',
+    };
+  } finally {
+    clearTimeout(timer);
   }
 
   const attempt: ChildAttempt = {
@@ -190,17 +225,17 @@ export async function fetchRemoteAttempts(): Promise<GetAttemptsApiResponse> {
       method: 'GET',
       headers: { Accept: 'application/json' },
     });
-    if (!response.ok) {
-      console.warn('[huka-client] GET /api/attempts failed with status:', response.status);
+    const contentType = response.headers.get('content-type') ?? '';
+    const rawText = await response.text();
+    if (!response.ok || isHtmlPayload(contentType, rawText)) {
       return { ok: false, attempts: [], supabaseConfigured: false };
     }
-    const payload = (await response.json()) as GetAttemptsApiResponse;
+    const payload = rawText ? (JSON.parse(rawText) as GetAttemptsApiResponse) : null;
     if (!payload || !payload.ok || !Array.isArray(payload.attempts)) {
       return { ok: false, attempts: [], supabaseConfigured: false };
     }
     return payload;
-  } catch (error) {
-    console.warn('[huka-client] Could not fetch /api/attempts:', error instanceof Error ? error.message : String(error));
+  } catch {
     return { ok: false, attempts: [], supabaseConfigured: false };
   }
 }

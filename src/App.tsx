@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AdventureMapView } from './components/AdventureMapView.tsx';
-import { BackendTestPanel } from './components/BackendTestPanel.tsx';
 import { FeedbackView } from './components/FeedbackView.tsx';
+import { Footer } from './components/Footer.tsx';
 import { InteractiveBackground } from './components/InteractiveBackground.tsx';
 import { ProfileSetupView, WelcomeView } from './components/OnboardingView.tsx';
 import { ParentDashboardView } from './components/ParentDashboardView.tsx';
@@ -17,7 +17,6 @@ import {
   createFreshChildState,
   loadHukaState,
   mergeRemoteAttemptsIntoState,
-  resetToDemoState,
   saveHukaState,
   updateChildProfileInState,
 } from './logic/storage.ts';
@@ -34,8 +33,8 @@ export default function App() {
   const [latestAttempt, setLatestAttempt] = useState<ChildAttempt | null>(null);
   const [isParentUnlocked, setIsParentUnlocked] = useState<boolean>(false);
 
-  // Keep fresh child journeys strictly sequential without pulling unrelated remote test rows
-  const skipRemoteSyncRef = useRef<boolean>(appState.child.id !== 'child-demo-1');
+  // Keep child journeys strictly personal and sequential unless parent explicitly syncs
+  const skipRemoteSyncRef = useRef<boolean>(true);
 
   useEffect(() => {
     let active = true;
@@ -75,31 +74,8 @@ export default function App() {
   function handleStartChildJourney(name: string, age: number) {
     const trimmedName = name.trim();
     const isSameChild = appState.child.name === trimmedName && appState.child.age === age;
-    const isSwitchingFromDemoChild =
-      appState.child.id === 'child-demo-1' && trimmedName !== appState.child.name;
 
     if (isSameChild) {
-      setHasStarted(true);
-      goToScreen('map');
-      return;
-    }
-
-    if (isSwitchingFromDemoChild) {
-      skipRemoteSyncRef.current = true;
-      const newChildState: HukaAppState = {
-        ...createFreshChildState(),
-        child: {
-          id: `child-${Date.now()}`,
-          name: trimmedName,
-          age,
-          currentStage: 1,
-          createdAt: new Date().toISOString(),
-        },
-        attempts: [],
-      };
-      saveHukaState(newChildState);
-      setAppState(newChildState);
-      setLatestAttempt(null);
       setHasStarted(true);
       goToScreen('map');
       return;
@@ -237,27 +213,13 @@ export default function App() {
               appState={appState}
               isUnlocked={isParentUnlocked}
               onUnlock={() => setIsParentUnlocked(true)}
-              onResetToDemo={() => {
-                skipRemoteSyncRef.current = false;
-                const demoState = resetToDemoState();
-                setAppState(demoState);
-                setHasStarted(true);
-              }}
               onStartNewChild={handleStartNewChild}
               onRefreshFromDatabase={handleRefreshFromDatabase}
             />
           )}
-
-          {currentScreen === 'tester' && (
-            <BackendTestPanel
-              appState={appState}
-              onUpdateState={(nextState) => {
-                setAppState(nextState);
-                setHasStarted(true);
-              }}
-            />
-          )}
         </main>
+
+        <Footer onNavigate={handleTopBarNavigate} />
       </div>
 
       <OfflineIndicator />
