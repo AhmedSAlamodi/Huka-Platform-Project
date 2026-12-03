@@ -86,6 +86,52 @@ export function appendAttemptToState(
   return nextState;
 }
 
+export function mergeRemoteAttemptsIntoState(
+  state: HukaAppState,
+  remoteAttempts: ChildAttempt[],
+): HukaAppState {
+  if (remoteAttempts.length === 0) {
+    return state;
+  }
+
+  const seenIds = new Set(state.attempts.map((a) => a.id));
+  const seenFingerprints = new Set(
+    state.attempts.map((a) => `${a.sceneId}::${a.text.trim()}`),
+  );
+
+  const additions: ChildAttempt[] = [];
+  for (const remote of remoteAttempts) {
+    const fingerprint = `${remote.sceneId}::${remote.text.trim()}`;
+    if (seenIds.has(remote.id) || seenFingerprints.has(fingerprint)) {
+      continue;
+    }
+    seenIds.add(remote.id);
+    seenFingerprints.add(fingerprint);
+    additions.push(remote);
+  }
+
+  if (additions.length === 0) {
+    return state;
+  }
+
+  const mergedAttempts = [...state.attempts, ...additions].sort(
+    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
+  );
+  const completedSceneIds = Array.from(new Set(mergedAttempts.map((a) => a.sceneId)));
+  const nextStage = determineNextChildStage(state.child.currentStage, completedSceneIds);
+
+  const nextState: HukaAppState = {
+    child: {
+      ...state.child,
+      currentStage: nextStage,
+    },
+    attempts: mergedAttempts,
+  };
+
+  saveHukaState(nextState);
+  return nextState;
+}
+
 export function resetToDemoState(): HukaAppState {
   const seeded = createInitialDemoState();
   saveHukaState(seeded);

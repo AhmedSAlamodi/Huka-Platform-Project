@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BackendTestPanel } from './components/BackendTestPanel.tsx';
 import { FeedbackView } from './components/FeedbackView.tsx';
 import { OnboardingView } from './components/OnboardingView.tsx';
@@ -10,10 +10,12 @@ import { SCENES_LIBRARY } from './data/scenes.ts';
 import { buildProgressSummary } from './logic/progress.ts';
 import {
   loadHukaState,
+  mergeRemoteAttemptsIntoState,
   resetToDemoState,
   saveHukaState,
   updateChildProfileInState,
 } from './logic/storage.ts';
+import { fetchRemoteAttempts } from './services/analysisService.ts';
 import type { ChildAttempt, HukaAppState, SceneActivity } from './types/huka.ts';
 
 export default function App() {
@@ -25,6 +27,27 @@ export default function App() {
   const [practiceSessionKey, setPracticeSessionKey] = useState<number>(0);
   const [latestAttempt, setLatestAttempt] = useState<ChildAttempt | null>(null);
   const [isParentUnlocked, setIsParentUnlocked] = useState<boolean>(false);
+  const skipRemoteSyncRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    if (skipRemoteSyncRef.current) {
+      return () => {
+        active = false;
+      };
+    }
+
+    fetchRemoteAttempts().then((res) => {
+      if (!active || !res.ok || !res.supabaseConfigured || res.attempts.length === 0) {
+        return;
+      }
+      setAppState((prev) => mergeRemoteAttemptsIntoState(prev, res.attempts));
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [currentScreen, isParentUnlocked]);
 
   const progressSummary = useMemo(
     () => buildProgressSummary(appState.child, appState.attempts),
@@ -53,6 +76,7 @@ export default function App() {
     }
 
     if (isSwitchingFromDemoChild) {
+      skipRemoteSyncRef.current = true;
       const newChildState: HukaAppState = {
         child: {
           id: `child-${Date.now()}`,
@@ -92,12 +116,14 @@ export default function App() {
   }
 
   function handleCompleteAttempt(nextState: HukaAppState, attempt: ChildAttempt) {
+    skipRemoteSyncRef.current = false;
     setAppState(nextState);
     setLatestAttempt(attempt);
     goToScreen('feedback');
   }
 
   function handleStartNewChild() {
+    skipRemoteSyncRef.current = true;
     const freshState: HukaAppState = {
       child: {
         id: `child-${Date.now()}`,

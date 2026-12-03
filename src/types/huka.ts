@@ -130,6 +130,8 @@ export interface AnalyzeAttemptApiSuccess {
   analysis: AnalysisResult;
   wordCount: number;
   promptPreview?: string;
+  model?: string;
+  savedToDatabase?: boolean;
 }
 
 export interface AnalyzeAttemptApiError {
@@ -139,6 +141,8 @@ export interface AnalyzeAttemptApiError {
     | 'SCENE_NOT_FOUND'
     | 'MISSING_API_KEY'
     | 'AI_TIMEOUT'
+    | 'AI_RATE_LIMITED'
+    | 'AI_RESPONSE_INVALID'
     | 'AI_UPSTREAM_ERROR';
   message: string;
 }
@@ -146,3 +150,10 @@ export interface AnalyzeAttemptApiError {
 export type AnalyzeAttemptApiResponse =
   | AnalyzeAttemptApiSuccess
   | AnalyzeAttemptApiError;
+
+export interface GetAttemptsApiResponse {
+  ok: boolean;
+  attempts: ChildAttempt[];
+  supabaseConfigured: boolean;
+  message?: string;
+}
