@@ -40,9 +40,32 @@ const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const GEMINI_MODEL = 'gemini-4-hydrogen';
 const GEMINI_FAST_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
-const PRIMARY_ATTEMPT_TIMEOUT_MS = 14000;
-const SECONDARY_ATTEMPT_TIMEOUT_MS = 10000;
-const AI_TIMEOUT_MS = 52000;
+const PRIMARY_ATTEMPT_TIMEOUT_MS = 20000;
+const SECONDARY_ATTEMPT_TIMEOUT_MS = 18000;
+const AI_TIMEOUT_MS = 65000;
+const DAILY_QUOTA_COOLDOWN_MS = 5 * 60 * 1000;
+
+const modelDailyQuotaCooldownUntil = new Map<string, number>();
+
+function getQuotaCooldownKey(apiKey: string, modelName: string): string {
+  return `${modelName}:${apiKey.length}:${apiKey.slice(-6)}`;
+}
+
+function isModelInQuotaCooldown(apiKey: string, modelName: string): boolean {
+  const key = getQuotaCooldownKey(apiKey, modelName);
+  const until = modelDailyQuotaCooldownUntil.get(key);
+  if (!until) return false;
+  if (Date.now() >= until) {
+    modelDailyQuotaCooldownUntil.delete(key);
+    return false;
+  }
+  return true;
+}
+
+function markModelDailyQuotaCooldown(apiKey: string, modelName: string): void {
+  const key = getQuotaCooldownKey(apiKey, modelName);
+  modelDailyQuotaCooldownUntil.set(key, Date.now() + DAILY_QUOTA_COOLDOWN_MS);
+}
 
 function createSupabaseServerClient() {
   const supabaseUrl = process.env.SUPABASE_URL?.trim();
@@ -141,6 +164,7 @@ function classifyGeminiError(error: unknown): {
   category: GeminiFailureCategory;
   isUnreachable: boolean;
   isTransientRetryable: boolean;
+  isDailyQuotaExhausted: boolean;
   httpStatus: number;
   apiErrorCode: AnalyzeAttemptApiError['errorCode'];
   userMessage: string;
@@ -150,6 +174,7 @@ function classifyGeminiError(error: unknown): {
       category: error.category,
       isUnreachable: false,
       isTransientRetryable: true,
+      isDailyQuotaExhausted: false,
       httpStatus: 502,
       apiErrorCode: 'AI_RESPONSE_INVALID',
       userMessage: 'استلمنا استجابة غير مكتملة أو غير صالحة من نموذج الذكاء الاصطناعي.',
@@ -196,6 +221,7 @@ function classifyGeminiError(error: unknown): {
       category: 'AUTH_ERROR',
       isUnreachable: false,
       isTransientRetryable: false,
+      isDailyQuotaExhausted: false,
       httpStatus: status === 400 ? 400 : 403,
       apiErrorCode: 'AI_UPSTREAM_ERROR',
       userMessage: `يرجى التحقق من صلاحية مفتاح Gemini API في Settings > Secrets (${status ?? 'Auth'}).`,
@@ -207,6 +233,7 @@ function classifyGeminiError(error: unknown): {
       category: 'MODEL_NOT_FOUND',
       isUnreachable: false,
       isTransientRetryable: false,
+      isDailyQuotaExhausted: false,
       httpStatus: 502,
       apiErrorCode: 'AI_UPSTREAM_ERROR',
       userMessage: `النموذج المطلوب (${GEMINI_MODEL}) غير متاح أو اسمه غير صحيح (404).`,
@@ -214,13 +241,21 @@ function classifyGeminiError(error: unknown): {
   }
 
   if (status === 429 || upperMsg.includes('RESOURCE_EXHAUSTED') || upperMsg.includes('RATE')) {
+    const isDailyQuotaExhausted =
+      upperMsg.includes('FREETIER') ||
+      upperMsg.includes('FREE_TIER') ||
+      upperMsg.includes('GENERATEREQUESTSPERDAY') ||
+      upperMsg.includes('EXCEEDED YOUR CURRENT QUOTA');
     return {
       category: 'RATE_LIMIT',
       isUnreachable: false,
       isTransientRetryable: true,
+      isDailyQuotaExhausted,
       httpStatus: 429,
       apiErrorCode: 'AI_RATE_LIMITED',
-      userMessage: 'تم تجاوز حد الطلبات المؤقت لخدمة Gemini (429). يرجى المحاولة بعد لحظات.',
+      userMessage: isDailyQuotaExhausted
+        ? 'انتهت حصة الاستخدام المجاني اليومية لنموذج التحليل (429). قصتك محفوظة بالكامل؛ يمكنك الترقية أو اختيار مفتاح مدفوع في Settings > Secrets، أو المحاولة لاحقاً.'
+        : 'الخدمة مزدحمة الآن (429). قصتك محفوظة، انتظر لحظات ثم اضغط «إعادة الإرسال».',
     };
   }
 
@@ -229,9 +264,11 @@ function classifyGeminiError(error: unknown): {
       category: 'TIMEOUT',
       isUnreachable: true,
       isTransientRetryable: true,
+      isDailyQuotaExhausted: false,
       httpStatus: 504,
       apiErrorCode: 'AI_TIMEOUT',
-      userMessage: 'انتهت مهلة انتظار استجابة Gemini.',
+      userMessage:
+        'استغرقت قراءة القصة وقتاً أطول من المعتاد. قصتك محفوظة كما هي؛ اضغط «إعادة الإرسال» للمحاولة من جديد.',
     };
   }
 
@@ -240,9 +277,11 @@ function classifyGeminiError(error: unknown): {
       category: 'NETWORK_ERROR',
       isUnreachable: true,
       isTransientRetryable: true,
+      isDailyQuotaExhausted: false,
       httpStatus: 503,
       apiErrorCode: 'AI_UPSTREAM_ERROR',
-      userMessage: 'تعذر الوصول إلى خوادم Gemini عبر الشبكة.',
+      userMessage:
+        'تعذر الوصول إلى خادم التحليل حالياً. قصتك محفوظة؛ تحقق من الاتصال ثم اضغط «إعادة الإرسال».',
     };
   }
 
@@ -251,9 +290,10 @@ function classifyGeminiError(error: unknown): {
       category: 'UPSTREAM_5XX',
       isUnreachable: true,
       isTransientRetryable: true,
-      httpStatus: 502,
+      isDailyQuotaExhausted: false,
+      httpStatus: 503,
       apiErrorCode: 'AI_UPSTREAM_ERROR',
-      userMessage: `واجهت خدمة Gemini خطأً مؤقتاً من الخادم (${status}).`,
+      userMessage: `تشهد خدمة الذكاء الاصطناعي ضغطاً مؤقتاً الآن (${status}). قصتك محفوظة؛ انتظر لحظات ثم اضغط «إعادة الإرسال».`,
     };
   }
 
@@ -261,6 +301,7 @@ function classifyGeminiError(error: unknown): {
     category: 'UNKNOWN',
     isUnreachable: false,
     isTransientRetryable: false,
+    isDailyQuotaExhausted: false,
     httpStatus: 502,
     apiErrorCode: 'AI_UPSTREAM_ERROR',
     userMessage: 'تعذر إتمام التحليل عبر Gemini بسبب خطأ غير متوقع.',
@@ -280,8 +321,16 @@ function logGeminiFailure(params: {
       ? params.error.rawResponseSnippet
       : undefined;
 
+  const isHandledTransient =
+    params.category === 'RATE_LIMIT' ||
+    params.category === 'UPSTREAM_5XX' ||
+    params.category === 'TIMEOUT' ||
+    params.category === 'NETWORK_ERROR';
+
   const logFn =
-    params.action === 'retrying' || params.action === 'switching_to_fast_gemini'
+    params.action === 'retrying' ||
+    params.action === 'switching_to_fast_gemini' ||
+    isHandledTransient
       ? console.warn
       : console.error;
 
@@ -847,8 +896,9 @@ app.get('/api/attempts', async (_req, res) => {
     }
 
     // 5. Server-side Gemini client check (never masked behind fallback)
-    const ai = getGeminiClient();
-    if (!ai) {
+    const configuredApiKey = getConfiguredGeminiApiKey();
+    const ai = configuredApiKey ? getGeminiClient() : null;
+    if (!ai || !configuredApiKey) {
       console.error('[huka-api][Gemini] Missing or placeholder GEMINI_API_KEY on server.', {
         timestamp: new Date().toISOString(),
         sceneId: scene.id,
@@ -880,6 +930,7 @@ app.get('/api/attempts', async (_req, res) => {
       answerText,
     });
 
+    let lastAttemptedModel = GEMINI_MODEL;
     try {
       const generateAndParseWithModel = async (
         modelName: string,
@@ -967,7 +1018,7 @@ app.get('/api/attempts', async (_req, res) => {
             return generateAndParseWithModel(modelName, thinkingLevel, combined);
           }, timeoutMs);
 
-        const attemptsSchedule: Array<{
+        const allSteps: Array<{
           stage: string;
           model: string;
           thinkingLevel: ThinkingLevel;
@@ -979,24 +1030,31 @@ app.get('/api/attempts', async (_req, res) => {
             model: GEMINI_MODEL,
             thinkingLevel: ThinkingLevel.LOW,
             timeoutMs: PRIMARY_ATTEMPT_TIMEOUT_MS,
-            backoffBeforeNextMs: 1100,
+            backoffBeforeNextMs: 1000,
           },
           {
             stage: 'primary_attempt_2',
             model: GEMINI_MODEL,
             thinkingLevel: ThinkingLevel.LOW,
             timeoutMs: PRIMARY_ATTEMPT_TIMEOUT_MS,
-            backoffBeforeNextMs: 1600,
+            backoffBeforeNextMs: 2000,
           },
           {
             stage: 'fast_fallback_attempt_1',
             model: GEMINI_FAST_FALLBACK_MODEL,
             thinkingLevel: ThinkingLevel.MINIMAL,
             timeoutMs: SECONDARY_ATTEMPT_TIMEOUT_MS,
-            backoffBeforeNextMs: 1800,
+            backoffBeforeNextMs: 1000,
           },
           {
             stage: 'fast_fallback_attempt_2',
+            model: GEMINI_FAST_FALLBACK_MODEL,
+            thinkingLevel: ThinkingLevel.MINIMAL,
+            timeoutMs: SECONDARY_ATTEMPT_TIMEOUT_MS,
+            backoffBeforeNextMs: 2000,
+          },
+          {
+            stage: 'fast_fallback_attempt_3',
             model: GEMINI_FAST_FALLBACK_MODEL,
             thinkingLevel: ThinkingLevel.MINIMAL,
             timeoutMs: SECONDARY_ATTEMPT_TIMEOUT_MS,
@@ -1004,13 +1062,19 @@ app.get('/api/attempts', async (_req, res) => {
           },
         ];
 
+        const attemptsSchedule = allSteps.filter(
+          (step) => !isModelInQuotaCooldown(configuredApiKey, step.model),
+        );
+        const effectiveSchedule = attemptsSchedule.length > 0 ? attemptsSchedule : allSteps;
+
         let lastError: unknown;
-        for (let i = 0; i < attemptsSchedule.length; i += 1) {
-          const step = attemptsSchedule[i];
+        for (let i = 0; i < effectiveSchedule.length; i += 1) {
+          const step = effectiveSchedule[i];
           if (overallSignal.aborted) {
             throw new Error('AI_TIMEOUT');
           }
 
+          lastAttemptedModel = step.model;
           try {
             return await runModelAttempt(step.model, step.thinkingLevel, step.timeoutMs);
           } catch (err) {
@@ -1019,12 +1083,32 @@ app.get('/api/attempts', async (_req, res) => {
               throw new Error('AI_TIMEOUT');
             }
             const classified = classifyGeminiError(err);
-            const hasNextAttempt = i < attemptsSchedule.length - 1;
+
+            if (classified.isDailyQuotaExhausted) {
+              markModelDailyQuotaCooldown(configuredApiKey, step.model);
+            }
+
+            // If the current model hit a quota/rate limit (429), jump directly to the
+            // next available model instead of retrying the same rate-limited model immediately.
+            let nextIndex = i + 1;
+            if (classified.category === 'RATE_LIMIT') {
+              const fallbackIdx = effectiveSchedule.findIndex(
+                (candidate, idx) => idx > i && candidate.model !== step.model,
+              );
+              if (fallbackIdx !== -1) {
+                nextIndex = fallbackIdx;
+              } else if (classified.isDailyQuotaExhausted) {
+                // Daily quota on the last available model cannot recover in 1-2s.
+                throw err;
+              }
+            }
+
+            const hasNextAttempt = nextIndex < effectiveSchedule.length;
             if (!classified.isTransientRetryable || !hasNextAttempt) {
               throw err;
             }
 
-            const nextStep = attemptsSchedule[i + 1];
+            const nextStep = effectiveSchedule[nextIndex];
             logGeminiFailure({
               stage: step.stage,
               model: step.model,
@@ -1034,13 +1118,16 @@ app.get('/api/attempts', async (_req, res) => {
               category: classified.category,
             });
 
-            const jitterMs = Math.floor(Math.random() * 350);
+            const jitterMs = Math.floor(Math.random() * 250);
             const delayMs =
-              (classified.category === 'RATE_LIMIT'
-                ? step.backoffBeforeNextMs + 600
-                : step.backoffBeforeNextMs) + jitterMs;
+              nextStep.model !== step.model
+                ? 300 + jitterMs
+                : (classified.category === 'RATE_LIMIT'
+                    ? step.backoffBeforeNextMs + 600
+                    : step.backoffBeforeNextMs) + jitterMs;
 
             await new Promise((r) => setTimeout(r, delayMs));
+            i = nextIndex - 1;
           }
         }
 
@@ -1098,7 +1185,7 @@ app.get('/api/attempts', async (_req, res) => {
 
       logGeminiFailure({
         stage: 'final_catch',
-        model: GEMINI_MODEL,
+        model: lastAttemptedModel,
         action: 'returning_error',
         error,
         category: classified.category,

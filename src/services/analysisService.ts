@@ -10,7 +10,7 @@ import type {
   InputMethod,
 } from '../types/huka.ts';
 
-const CLIENT_TIMEOUT_MS = 65000;
+const CLIENT_TIMEOUT_MS = 75000;
 const PROXY_WARMUP_RETRY_DELAYS_MS = [1500, 2500, 3500];
 
 function isHtmlPayload(contentType: string, rawText: string): boolean {
@@ -45,6 +45,7 @@ export interface SubmitAttemptOutcome {
   ok: boolean;
   validationError?: string;
   errorCode?: string;
+  isRetryableError?: boolean;
   attempt?: ChildAttempt;
   nextState?: HukaAppState;
   promptPreview?: string;
@@ -99,7 +100,6 @@ export async function analyzeAndSaveAttempt(params: {
     let contentType = '';
     let rawText = '';
     let payload: AnalyzeAttemptApiResponse | null = null;
-    let transientAiRetryUsed = false;
 
     for (let attemptIdx = 0; attemptIdx <= PROXY_WARMUP_RETRY_DELAYS_MS.length; attemptIdx += 1) {
       response = await fetch('/api/analyze', {
@@ -128,8 +128,9 @@ export async function analyzeAndSaveAttempt(params: {
         return {
           ok: false,
           errorCode: 'SERVER_STARTING',
+          isRetryableError: true,
           validationError:
-            'الخادم ما زال يجهّز الاتصال الآن، انتظر بضع ثوانٍ ثم اضغط «أرسل قصتي» مرة أخرى.',
+            'الخادم ما زال يجهّز الاتصال الآن. قصتك محفوظة؛ انتظر لحظات ثم اضغط «إعادة الإرسال».',
         };
       }
 
@@ -139,19 +140,6 @@ export async function analyzeAndSaveAttempt(params: {
         payload = null;
       }
 
-      const isTransientUpstreamBusy =
-        !response.ok &&
-        payload &&
-        !payload.ok &&
-        (payload.errorCode === 'AI_UPSTREAM_ERROR' || payload.errorCode === 'AI_RATE_LIMITED') &&
-        (response.status === 502 || response.status === 429);
-
-      if (isTransientUpstreamBusy && !transientAiRetryUsed) {
-        transientAiRetryUsed = true;
-        await waitWithSignal(1800, controller.signal);
-        continue;
-      }
-
       break;
     }
 
@@ -159,7 +147,8 @@ export async function analyzeAndSaveAttempt(params: {
       return {
         ok: false,
         errorCode: 'NETWORK_ERROR',
-        validationError: 'تعذر الاتصال بالخادم. يرجى المحاولة مرة أخرى.',
+        isRetryableError: true,
+        validationError: 'تعذر الاتصال بالخادم حالياً. قصتك محفوظة؛ اضغط «إعادة الإرسال».',
       };
     }
 
@@ -188,11 +177,14 @@ export async function analyzeAndSaveAttempt(params: {
       const errorMessage =
         payload && !payload.ok
           ? payload.message
-          : 'تعذر إكمال التحليل حالياً. انتظر لحظات ثم أعد المحاولة.';
+          : 'تعذر إكمال التحليل حالياً. قصتك محفوظة؛ انتظر لحظات ثم اضغط «إعادة الإرسال».';
+
+      const isRetryableError = errorCode !== 'VALIDATION_ERROR' && errorCode !== 'SCENE_NOT_FOUND';
 
       return {
         ok: false,
         errorCode,
+        isRetryableError,
         validationError: errorMessage,
       };
     }
@@ -201,9 +193,10 @@ export async function analyzeAndSaveAttempt(params: {
     return {
       ok: false,
       errorCode: isAbort ? 'AI_TIMEOUT' : 'NETWORK_ERROR',
+      isRetryableError: true,
       validationError: isAbort
-        ? 'انتهت مهلة انتظار الاستجابة من الخادم. يرجى المحاولة مرة أخرى.'
-        : 'تعذر الاتصال بالخادم عبر الشبكة. تحقق من الاتصال ثم أعد المحاولة.',
+        ? 'استغرقت القراءة وقتاً أطول من المعتاد. قصتك محفوظة كما هي؛ اضغط «إعادة الإرسال».'
+        : 'تعذر الاتصال بالخادم عبر الشبكة. قصتك محفوظة؛ تحقق من الاتصال ثم اضغط «إعادة الإرسال».',
     };
   } finally {
     clearTimeout(timer);

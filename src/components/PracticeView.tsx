@@ -14,6 +14,7 @@ import {
   MicOff,
   PenTool,
   Plus,
+  RefreshCw,
   Send,
   Sparkles,
 } from 'lucide-react';
@@ -36,6 +37,38 @@ interface PracticeViewProps {
   onCompleteAttempt: (nextState: HukaAppState, attempt: ChildAttempt) => void;
 }
 
+function getDraftStorageKey(sceneId: string): string {
+  return `huka_story_draft_v1_${sceneId}`;
+}
+
+function readSavedDraft(sceneId: string): string {
+  try {
+    return window.sessionStorage.getItem(getDraftStorageKey(sceneId)) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function writeSavedDraft(sceneId: string, text: string) {
+  try {
+    if (text.trim()) {
+      window.sessionStorage.setItem(getDraftStorageKey(sceneId), text);
+    } else {
+      window.sessionStorage.removeItem(getDraftStorageKey(sceneId));
+    }
+  } catch {
+    // Ignore storage quota/restriction errors
+  }
+}
+
+function clearSavedDraft(sceneId: string) {
+  try {
+    window.sessionStorage.removeItem(getDraftStorageKey(sceneId));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function PracticeView({
   appState,
   scene,
@@ -43,16 +76,24 @@ export function PracticeView({
   onBackToLibrary,
   onCompleteAttempt,
 }: PracticeViewProps) {
-  const [answerText, setAnswerText] = useState(initialText);
+  const [answerText, setAnswerText] = useState(() =>
+    initialText ? initialText : readSavedDraft(scene.id),
+  );
   const [inputMethod, setInputMethod] = useState<InputMethod>('text');
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [canRetrySubmit, setCanRetrySubmit] = useState(false);
+  const [retryAttemptsCount, setRetryAttemptsCount] = useState(0);
   const [showExamples, setShowExamples] = useState(false);
   const [recentlyAddedWord, setRecentlyAddedWord] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const addedWordTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    writeSavedDraft(scene.id, answerText);
+  }, [scene.id, answerText]);
 
   useEffect(() => {
     return () => {
@@ -116,10 +157,14 @@ export function PracticeView({
     }
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submitStory(isManualRetry = false) {
+    if (isSubmitting) {
+      return;
+    }
+
     setHasAttemptedSubmit(true);
     setSubmitError('');
+    setCanRetrySubmit(false);
 
     if (isListening) {
       stopListening();
@@ -142,13 +187,24 @@ export function PracticeView({
 
       if (!outcome.ok || !outcome.attempt || !outcome.nextState) {
         setSubmitError(outcome.validationError ?? 'تحقق من إجابتك ثم أعد المحاولة.');
+        setCanRetrySubmit(Boolean(outcome.isRetryableError));
+        if (isManualRetry) {
+          setRetryAttemptsCount((prev) => prev + 1);
+        }
         return;
       }
 
+      clearSavedDraft(scene.id);
+      setRetryAttemptsCount(0);
       onCompleteAttempt(outcome.nextState, outcome.attempt);
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await submitStory(false);
   }
 
   const showValidationGuidance =
@@ -541,19 +597,49 @@ export function PracticeView({
               {showValidationGuidance && (
                 <div
                   role="status"
-                  className={`flex items-start gap-2.5 rounded-2xl border-2 px-4 py-3 text-xs sm:text-sm font-bold animate-huka-pop ${
+                  className={`rounded-2xl border-2 px-4 py-3.5 text-xs sm:text-sm font-bold animate-huka-pop space-y-3 ${
                     submitError
-                      ? 'bg-[#F27C68]/15 border-[#F27C68] text-[#26364A]'
+                      ? 'bg-[#FFF9F0] border-[#F27C68] text-[#26364A] shadow-[0_4px_0_rgba(242,124,104,0.25)]'
                       : 'bg-[#F4C95D]/30 border-[#26364A]/35 text-[#26364A]'
                   }`}
                 >
-                  <AlertCircle
-                    className={`w-4 h-4 shrink-0 mt-0.5 ${
-                      submitError ? 'text-[#C94B37]' : 'text-[#26364A]'
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span>{submitError || answerValidation.message}</span>
+                  <div className="flex items-start gap-2.5">
+                    <AlertCircle
+                      className={`w-4 h-4 shrink-0 mt-0.5 ${
+                        submitError ? 'text-[#C94B37]' : 'text-[#26364A]'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <div className="space-y-1 flex-1">
+                      {submitError && canRetrySubmit && (
+                        <p className="font-extrabold text-[#26364A]">
+                          لا تقلق! نص قصتك محفوظ بالكامل ولن يضيع.
+                        </p>
+                      )}
+                      <p className="leading-relaxed">
+                        {submitError || answerValidation.message}
+                      </p>
+                      {submitError && canRetrySubmit && retryAttemptsCount >= 1 && (
+                        <p className="text-xs font-semibold text-[#26364A]/75 leading-relaxed">
+                          ما زال الخادم مزدحماً في هذه اللحظة؛ يمكنك الانتظار بضع ثوانٍ ثم الضغط على «إعادة الإرسال».
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {submitError && canRetrySubmit && (
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => void submitStory(true)}
+                        disabled={isSubmitting}
+                        className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#F4C95D] hover:bg-[#ecc04e] text-[#26364A] border-2 border-[#26364A] font-extrabold text-xs sm:text-sm shadow-[0_3px_0_#26364A] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-[0_1px_0_#26364A] transition-all cursor-pointer disabled:opacity-60"
+                      >
+                        <RefreshCw className="w-4 h-4 stroke-[2.4]" aria-hidden="true" />
+                        <span>إعادة الإرسال الآن</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
