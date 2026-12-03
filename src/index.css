@@ -1,5 +1,21 @@
 @import "tailwindcss";
 
+:root {
+  --huka-bg: #FAF8F4;
+  --huka-surface: #FFFFFF;
+  --huka-surface-soft: #F3EFE6;
+  --huka-border: #E7E2D8;
+  --huka-ink: #182230;
+  --huka-ink-muted: #475569;
+  --huka-primary: #0284C7;
+  --huka-primary-hover: #0369A1;
+  --huka-accent: #EA580C;
+  --huka-accent-hover: #C2410C;
+  --huka-success: #059669;
+  --huka-warning: #D97706;
+  --huka-danger: #DC2626;
+}
+
 @layer base {
   html,
   body,
@@ -11,10 +27,19 @@
   }
 
   html {
-    background-color: #FFFDF9;
-    color: #0F172A;
+    background-color: var(--huka-bg);
+    color: var(--huka-ink);
     line-height: 1.75;
     -webkit-font-smoothing: antialiased;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--huka-primary);
+    outline-offset: 2px;
   }
 }
 

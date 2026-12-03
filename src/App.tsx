@@ -1,9 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BackendTestPanel } from './components/BackendTestPanel.tsx';
 import { FeedbackView } from './components/FeedbackView.tsx';
+import { InteractiveBackground } from './components/InteractiveBackground.tsx';
 import { OnboardingView } from './components/OnboardingView.tsx';
 import { ParentDashboardView } from './components/ParentDashboardView.tsx';
 import { PracticeView } from './components/PracticeView.tsx';
+import {
+  OfflineIndicator,
+  PWAEngagementBanner,
+} from './components/PWAEngagementBanner.tsx';
 import { ScenesLibraryView } from './components/ScenesLibraryView.tsx';
 import { TopBar, type HukaScreen } from './components/TopBar.tsx';
 import { SCENES_LIBRARY } from './data/scenes.ts';
@@ -152,19 +157,36 @@ export default function App() {
     goToScreen(screen);
   }
 
-  return (
-    <div dir="rtl" className="min-h-screen bg-[#FFFDF9] text-slate-900 flex flex-col">
-      <TopBar
-        currentScreen={currentScreen}
-        child={appState.child}
-        totalPoints={progressSummary.totalPoints}
-        unlockedAchievementsCount={unlockedAchievementsCount}
-        hasStarted={hasStarted && Boolean(appState.child.name.trim())}
-        onNavigate={handleTopBarNavigate}
-      />
+  async function handleRefreshFromDatabase(): Promise<boolean> {
+    const res = await fetchRemoteAttempts();
+    if (!res.ok || !res.supabaseConfigured) {
+      return false;
+    }
+    if (res.attempts.length > 0) {
+      skipRemoteSyncRef.current = false;
+      setAppState((prev) => mergeRemoteAttemptsIntoState(prev, res.attempts));
+    }
+    return true;
+  }
 
-      <main className="flex-1">
-        {currentScreen === 'onboarding' && (
+  return (
+    <div dir="rtl" className="relative min-h-screen text-[#182230] flex flex-col">
+      <InteractiveBackground />
+
+      <div className="relative z-10 flex-1 flex flex-col">
+        <TopBar
+          currentScreen={currentScreen}
+          child={appState.child}
+          totalPoints={progressSummary.totalPoints}
+          unlockedAchievementsCount={unlockedAchievementsCount}
+          hasStarted={hasStarted && Boolean(appState.child.name.trim())}
+          onNavigate={handleTopBarNavigate}
+        />
+
+        <main className="flex-1">
+          <PWAEngagementBanner />
+
+          {currentScreen === 'onboarding' && (
           <OnboardingView
             initialChild={appState.child}
             onStartChildJourney={handleStartChildJourney}
@@ -213,6 +235,7 @@ export default function App() {
               setHasStarted(true);
             }}
             onStartNewChild={handleStartNewChild}
+            onRefreshFromDatabase={handleRefreshFromDatabase}
           />
         )}
 
@@ -225,7 +248,10 @@ export default function App() {
             }}
           />
         )}
-      </main>
+        </main>
+      </div>
+
+      <OfflineIndicator />
     </div>
   );
 }
